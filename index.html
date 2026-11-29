@@ -175,6 +175,7 @@ async function deliver(f,v,mode){
 const stack=[];let deferredInstall=null;const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 function go(fn,title,push=true){if(push&&cur)stack.push(cur);cur={fn,title};show()}
 let cur=null;
+const MGR=/[?&#]manager\b/.test(location.search+location.hash);
 function show(){document.body.classList.toggle('pm',/^pm/.test(cur.fn.name));$('#title').textContent=cur.title;$('#back').hidden=!stack.length;app.innerHTML='';cur.fn();window.scrollTo(0,0)}
 $('#back').onclick=()=>{cur=stack.pop();show()};
 $('#bSet').onclick=()=>go(settings,'أرقام الطلبات');
@@ -191,7 +192,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 9.1 · لوحة المدير + تصدير اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 9.2 · لوحة المدير + تصدير كل اللوجات';app.appendChild(vv);
 }
 function project(p){
   app.innerHTML='<div class="crumb">اختار نوع الورقة</div><div class="grid" id="g"></div>';
@@ -493,56 +494,145 @@ async function pmPull(pw){
 }
 
 /* ===== تصدير اللوج: محرك التعديل داخل ملف xlsx (جكرندا) ===== */
-const EXMAP={'jac-civil':['LOG-CIVIL','CIVIL'],'jac-arch':['LOG-ARCH','ARCH'],'jac-elec':['LOG-ELEC','ELEC'],'jac-mech':['LOG-MEC','MEC']};
+const EXCODE={jac:'JR',m40:'MR40',s22:'SW22',s1718:'SW17,18',s35:'SW35'};
+const EXFILE={jac:'ONLINE-LOG-JR.xlsx',m40:'LOG-40.xlsx',s22:'LOG-22.xlsx',s1718:'LOG-17-18.xlsx',s35:'ONLINE-LOG-35.xlsx'};
+function exTarget(id,mark){
+  const f=FORMS.find(x=>x.id===id);if(!f)return null;
+  const p=f.proj,k=id.slice(p.length+1);
+  if(k==='pour')return{p,sheet:{jac:'LOG-CPR',m40:'CPR',s22:'LOG-CPR',s1718:'CPR',s35:'CPR'}[p],cpr:1,tag:'CPR'};
+  const tag=k==='mepx'?(mark==='mech'?'MEC':'ELEC'):({civil:'CIVIL',arch:'ARCH',elec:'ELEC',mech:'MEC',survey:'SURV'})[k];
+  const SH={jac:{civil:'LOG-CIVIL',arch:'LOG-ARCH',elec:'LOG-ELEC',mech:'LOG-MEC'},m40:{civil:'LOG-CIVIL',arch:'IR-ARCH',elec:'IR-ELEC',mech:'IR-MEC',survey:'IR-SURV'},s22:{_:'LOG'},s1718:{_:'LOG'},s35:{_:'IR',survey:'IR-SURV'}}[p];
+  const sheet=SH[k]||SH._;return sheet&&tag?{p,sheet,tag}:null;
+}
+function exDesc(f,v){
+  const d=cl(v.desc||''),el=cl(v.elem||''),lc=cl(v.loc||'');
+  if(f.id.endsWith('pour')){
+    if(d&&el&&!/صب/.test(d))return'اذن صب '+el+' '+d;
+    if(d)return d;
+    return cl('اذن صب '+el+' '+lc);
+  }
+  return d;
+}
+const exPend=()=>{const seen={},out=[];for(const e of st.hist){const t=exTarget(e.id,e.v.mark);if(!t)continue;const k=e.id+'|'+e.v.serial;if(st.exp[k]||seen[k])continue;seen[k]=1;const f=FORMS.find(x=>x.id===e.id);out.push(Object.assign({},e.v,t,{k,id:e.id,desc:exDesc(f,e.v),fm:e.v.loc||''}))}return out.sort((a,b)=>a.p.localeCompare(b.p)||a.sheet.localeCompare(b.sheet)||a.serial-b.serial)};
 const idb=(m,k,v)=>new Promise((res,rej)=>{const q=indexedDB.open('pmlogs',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onerror=()=>rej(q.error);q.onsuccess=()=>{const s=q.result.transaction('f',m).objectStore('f'),r=m==='readonly'?s.get(k):s.put(v,k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}});
 const tk=s=>cl(s).replace(/[()\[\]]/g,' ').toLowerCase().split(/\s+/).filter(Boolean);
-function exInfer(desc,V){
+function exBest(desc,list){
   const dt=tk(desc),ix=t=>{let i=dt.indexOf(t);return i<0&&t.startsWith('ال')?dt.indexOf('ل'+t.slice(1)):i};
-  let loc='',best=0,act='',pos=1e9;
-  for(const l of V.L){const t=tk(l);if(t.length&&t.every(x=>ix(x)>=0)&&t.length>best){best=t.length;loc=l}}
+  let out='',best=0;
+  for(const l of list){const t=tk(l);if(t.length&&t.every(x=>ix(x)>=0)&&t.length>best){best=t.length;out=l}}
+  return out;
+}
+function exInfer(desc,V){
+  V=V||{L:[],A:[],F:[]};
+  const dt=tk(desc),ix=t=>{let i=dt.indexOf(t);return i<0&&t.startsWith('ال')?dt.indexOf('ل'+t.slice(1)):i};
+  let loc=exBest(desc,V.L),act='',pos=1e9;
+  const floor=exBest(desc,V.F);
   for(const a of V.A){const t=tk(a);if(!t.length||!t.every(x=>ix(x)>=0))continue;const p=Math.min(...t.map(ix));if(p<pos||p===pos&&a.length>act.length){pos=p;act=a}}
   if(!loc){const m=/عمار[ةه]\s*\(?\s*([A-Za-z])\s*\)?/.exec(desc);if(m)loc='عمارة ('+m[1].toUpperCase()+')'}
   if(!act){const m=/استلام\s+اعمال\s+(\S+)/.exec(cl(desc));if(m)act=m[1]}
-  return{loc,act};
+  return{loc,act,floor};
 }
-async function exVocab(buf){const V={};for(const s of await xlsxRead(buf)){const L=new Set,A=new Set;for(const r in s.rows){if(+r<3)continue;const w=s.rows[r];if(w[3])L.add(String(w[3]));if(w[2])A.add(String(w[2]))}V[s.name]={L:[...L],A:[...A]}}return V}
+function exHdrOf(row){const m={};for(const c in row){const t=String(row[c]).trim().toUpperCase();if(t&&m[t]==null)m[t]=+c}return m}
+async function exVocab(buf){
+  const V={};
+  for(const s of await xlsxRead(buf)){
+    let H=null,hr=0;
+    for(let r=1;r<=6&&!H;r++){const row=s.rows[r];if(!row)continue;const m=exHdrOf(row);if(m['NU']!=null&&m['DESCRIPTION']!=null){H=m;hr=r}}
+    if(!H)continue;
+    const o={'*':{L:new Set,A:new Set,F:new Set}};o.hasF=H['FLOOR']!=null;
+    for(const r in s.rows){if(+r<=hr)continue;const w=s.rows[r],tr=H['TRADE']!=null&&w[H['TRADE']]!=null?cl(w[H['TRADE']]).toUpperCase():'';
+      for(const key of ['*',tr]){if(key==='')continue;const q=o[key]||(o[key]={L:new Set,A:new Set,F:new Set});
+        if(H['LOCATION']!=null&&w[H['LOCATION']]!=null)q.L.add(cl(w[H['LOCATION']]));
+        if(H['ACTIVITY']!=null&&w[H['ACTIVITY']]!=null)q.A.add(cl(w[H['ACTIVITY']]));
+        if(H['FLOOR']!=null&&w[H['FLOOR']]!=null)q.F.add(cl(w[H['FLOOR']]))}}
+    for(const k in o)if(k!=='hasF')o[k]={L:[...o[k].L],A:[...o[k].A],F:[...o[k].F]};
+    V[s.name]=o;
+  }
+  return V;
+}
 const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-function exCell(x,col,r,v){
-  const re=new RegExp('<c r="'+col+r+'"([^>]*?)(?:/>|>[\\s\\S]*?</c>)'),m=re.exec(x);if(!m)return x;
-  const s=/\bs="(\d+)"/.exec(m[1]),a=' r="'+col+r+'"'+(s?' s="'+s[1]+'"':'');
-  const c=v==null?`<c${a}/>`:typeof v==='number'?`<c${a}><v>${v}</v></c>`:`<c${a} t="inlineStr"><is><t xml:space="preserve">${xe(String(v).replace(/\r\n?/g,'\n'))}</t></is></c>`;
-  return x.replace(re,()=>c);
-}
+const exColN=c=>{let n=0;for(const ch of c)n=n*26+ch.charCodeAt(0)-64;return n};
 const exRows=x=>{const R=[],re=/<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g;let m;while(m=re.exec(x))R.push({r:+m[1],t:m[0]});return R};
-const exNU=t=>{const m=/<c r="A\d+"[^>]*>\s*<v>([^<]*)<\/v>/.exec(t);return m?+m[1]:null};
+const exCellsOf=t=>{const o=[],re=/<c r="([A-Z]+)\d+"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g;let m;while(m=re.exec(t))o.push({c:m[1],x:m[0]});return o};
+const exNU=(t,ss)=>{const m=/<c r="A\d+"([^>]*)>\s*<v>([^<]*)<\/v>/.exec(t);if(!m)return null;if(/\bt="s"/.test(m[1])){const v=cl((ss||[])[+m[2]]||'');return/^\d+(\.\d+)?$/.test(v)?+v:v}return+m[2]};
 const exBlank=t=>!/<c r="B\d+"[^>]*>\s*<(v|is)>/.test(t);
 const exSerial=iso=>Math.round((Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10))-Date.UTC(1899,11,30))/864e5);
-function exApply(x,e){
-  const R=exRows(x),n=+e.serial,nm='IR - JR - '+e.tag+' - REV00 - '+String(n).padStart(3,'0');
-  const row=R.find(q=>exNU(q.t)===n);
-  const fill=(t,r)=>{for(const[c,v]of[['A',n],['B',cl(e.desc)],['C',e.act||null],['D',e.loc||null],['E',exSerial(e.date)],['F',null],['G',null],['H','Pending'],['J',nm]])t=exCell(t,c,r,v);return t};
-  if(row){if(!exBlank(row.t))return{x,ok:false,msg:'رقم '+n+' موجود في اللوج وعليه بيانات'};return{x:x.replace(row.t,()=>fill(row.t,row.r)),ok:true,last:row.r}}
-  const tp=[...R].reverse().find(q=>!exBlank(q.t))||R[R.length-1],mk=r=>fill(tp.t.replace(/<row r="\d+"/,'<row r="'+r+'"').replace(/(<c r="[A-Z]+)\d+"/g,'$1'+r+'"'),r);
-  const nr=tp.r+1,ex=R.find(q=>q.r===nr);
-  if(ex&&exBlank(ex.t)&&exNU(ex.t)==null)return{x:x.replace(ex.t,()=>mk(nr)),ok:true,last:nr};
-  if(!ex){const nx=R.find(q=>q.r>nr);return{x:nx?x.replace(nx.t,()=>mk(nr)+nx.t):x.replace('</sheetData>',()=>mk(nr)+'</sheetData>'),ok:true,last:nr}}
-  const e2=Math.max(...R.map(q=>q.r))+1;return{x:x.replace('</sheetData>',()=>mk(e2)+'</sheetData>'),ok:true,last:e2};
+function exTxt(cx,ss){
+  const t=/\bt="(\w+)"/.exec(cx.match(/^<c[^>]*>/)[0]),v=/<v>([\s\S]*?)<\/v>/.exec(cx);
+  if(t&&t[1]==='s'&&v)return ss[+v[1]]||'';
+  if(t&&t[1]==='inlineStr')return xu([...cx.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(y=>y[1]).join(''));
+  return v?xu(v[1]):'';
 }
-async function exportLog(buf,items){
+function exHead(R,ss){
+  for(const q of R){if(q.r>6)break;const H={};
+    for(const c of exCellsOf(q.t)){const t=cl(exTxt(c.x,ss)).toUpperCase();if(t&&H[t]==null)H[t]=c.c}
+    if(H['NU']&&H['DESCRIPTION'])return{r:q.r,H}}
+  return null;
+}
+function exName(R,hr,H,ss,e,n,code){
+  let prev='';
+  for(let i=R.length-1;i>=0&&!prev;i--){const q=R[i];if(q.r<=hr)break;
+    const by={};exCellsOf(q.t).forEach(c=>by[c.c]=c.x);
+    const nm=H['NAME']&&by[H['NAME']]?cl(exTxt(by[H['NAME']],ss)):'';if(!nm)continue;
+    if(H['TRADE']&&e.tag&&!e.cpr){const tr=by[H['TRADE']]?cl(exTxt(by[H['TRADE']],ss)).toUpperCase():'';if(tr!==e.tag)continue}
+    prev=nm}
+  if(prev&&!H['TRADE']&&!e.cpr&&e.tag&&!new RegExp('\\b'+e.tag+'\\b','i').test(prev))prev='';
+  const m=prev&&/^([\s\S]*?)(\d+)\s*$/.exec(prev);
+  if(m)return m[1]+String(n).padStart(m[2].length,'0');
+  const nn=String(n).padStart(3,'0');
+  return e.cpr?'CPR - '+code+' - REV00 - '+nn:'IR - '+code+' - '+e.tag+' - REV00 - '+nn;
+}
+function exMk(a,v){return v==null||v===''?`<c${a}/>`:typeof v==='number'?`<c${a}><v>${v}</v></c>`:`<c${a} t="inlineStr"><is><t xml:space="preserve">${xe(String(v).replace(/\r\n?/g,'\n'))}</t></is></c>`}
+function exRowXml(cur,tpl,r,vals,keep){
+  const A={},B={};
+  exCellsOf(cur).forEach(c=>A[c.c]=c.x);exCellsOf(tpl).forEach(c=>B[c.c]=c.x);
+  const open=(tpl.match(/^<row\b[^>]*?(?=\/?>)/)||['<row'])[0].replace(/^<row/,'').replace(/ r="\d+"/,'');
+  const cols=[...new Set([...Object.keys(A),...Object.keys(B),...Object.keys(vals)])].sort((a,b)=>exColN(a)-exColN(b));
+  const cells=cols.map(c=>{
+    const base=A[c]||B[c],ref=c+r,s=base&&/\bs="(\d+)"/.exec(base.match(/^<c[^>]*>/)[0]),a=' r="'+ref+'"'+(s?' s="'+s[1]+'"':'');
+    if(c in vals)return exMk(a,vals[c]);
+    if(base&&/<f[ >]/.test(base)&&!/t="shared"/.test(base))return base.replace(/^<c r="[A-Z]+\d+"/,'<c r="'+ref+'"');
+    if(base&&keep.has(c))return base.replace(/^<c r="[A-Z]+\d+"/,'<c r="'+ref+'"');
+    return`<c${a}/>`;
+  }).join('');
+  return '<row r="'+r+'"'+open+'>'+cells+'</row>';
+}
+function exApply(x,e,ss,code){
+  const R=exRows(x),hd=exHead(R,ss);
+  if(!hd)return{x,ok:false,msg:'شيت '+e.sheet+': مش لاقي صف العناوين (NU / DESCRIPTION)'};
+  const H=hd.H,n=+e.serial,vals={},keep=new Set();
+  const set=(k,v)=>{if(H[k])vals[H[k]]=v};
+  for(const k in H)if(/^REV$/.test(k))keep.add(H[k]);
+  const name=exName(R,hd.r,H,ss,e,n,code);
+  set('NU',n);set('DESCRIPTION',cl(e.desc));set('ACTIVITY',e.act||null);set('LOCATION',e.loc||null);set('FLOOR',e.floor||null);set('TRADE',e.tag);set('SENDING DATE',exSerial(e.date));set('STATUS','Pending');set('NAME',name);
+  const body=R.filter(q=>q.r>hd.r),row=body.find(q=>exNU(q.t,ss)===n);
+  const tp=[...body].reverse().find(q=>!exBlank(q.t))||body[body.length-1]||R[R.length-1];
+  if(row){
+    if(!exBlank(row.t)){const mx=Math.max(...body.filter(q=>!exBlank(q.t)).map(q=>(+exNU(q.t,ss)||0)));return{x,ok:false,exists:true,msg:'رقم '+n+' موجود في اللوج وعليه بيانات (آخر رقم في اللوج '+mx+')'}}
+    return{x:x.replace(row.t,()=>exRowXml(row.t,tp.t,row.r,vals,keep)),ok:true,last:row.r,name};
+  }
+  const mk=r=>exRowXml('',tp.t,r,vals,keep),nr=tp.r+1,ex=R.find(q=>q.r===nr),eb=R.find(q=>q.r>tp.r&&exBlank(q.t)&&exNU(q.t,ss)==null);
+  if(eb)return{x:x.replace(eb.t,()=>exRowXml(eb.t,tp.t,eb.r,vals,keep)),ok:true,last:eb.r,name};
+  if(!ex){const nx=R.find(q=>q.r>nr);return{x:nx?x.replace(nx.t,()=>mk(nr)+nx.t):x.replace('</sheetData>',()=>mk(nr)+'</sheetData>'),ok:true,last:nr,name}}
+  const e2=Math.max(...R.map(q=>q.r))+1;return{x:x.replace('</sheetData>',()=>mk(e2)+'</sheetData>'),ok:true,last:e2,name};
+}
+async function exportLog(buf,items,dry){
   const z=await JSZip.loadAsync(buf),rd=async p=>{const f=z.file(p);return f?f.async('string'):''};
   let wb=await rd('xl/workbook.xml'),rel=await rd('xl/_rels/workbook.xml.rels'),ct=await rd('[Content_Types].xml');
+  const ss=[];for(const m of (await rd('xl/sharedStrings.xml')).matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g))ss.push(xu([...m[1].replace(/<rPh[\s\S]*?<\/rPh>/g,'').matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join('')));
   const rm={};for(const m of rel.matchAll(/<Relationship\b[^>]*>/g)){const i=/\bId="([^"]+)"/.exec(m[0]),t=/Target="([^"]+)"/.exec(m[0]);if(i&&t)rm[i[1]]=t[1].replace(/^\/?(xl\/)?/,'')}
   const path={};for(const m of wb.matchAll(/<sheet\b[^>]*\/>/g)){const n=xu(/name="([^"]*)"/.exec(m[0])[1]),r=/r:id="([^"]*)"/.exec(m[0]);if(r&&rm[r[1]])path[n]='xl/'+rm[r[1]]}
   const res=[];
   for(const sh of [...new Set(items.map(i=>i.sheet))]){
     const p=path[sh];if(!p){items.filter(i=>i.sheet===sh).forEach(i=>res.push({e:i,ok:false,msg:'الشيت '+sh+' مش موجود في الملف'}));continue}
     let x=await rd(p),mx=0;
-    for(const e of items.filter(i=>i.sheet===sh).sort((a,b)=>a.serial-b.serial)){const r=exApply(x,e);x=r.x;res.push({e,ok:r.ok,msg:r.msg});if(r.ok)mx=Math.max(mx,r.last)}
+    for(const e of items.filter(i=>i.sheet===sh).sort((a,b)=>a.serial-b.serial)){const r=exApply(x,e,ss,EXCODE[e.p]||'');x=r.x;res.push({e,ok:r.ok,exists:r.exists,msg:r.msg,name:r.name});if(r.ok)mx=Math.max(mx,r.last)}
     const old=Math.max(...exRows(x).map(q=>q.r));
     x=x.replace(/(<dimension ref="[A-Z]+\d+:[A-Z]+)(\d+)"/,(m,a,b)=>a+Math.max(+b,old)+'"');z.file(p,x);
     const rp=p.replace('worksheets/','worksheets/_rels/')+'.rels',tg=/Target="\.\.\/tables\/([^"]+)"/.exec(await rd(rp));
     if(tg){let t=await rd('xl/tables/'+tg[1]);t=t.replace(/ref="([A-Z]+\d+):([A-Z]+)(\d+)"/g,(m,a,b,c)=>mx>+c?`ref="${a}:${b}${mx}"`:m);z.file('xl/tables/'+tg[1],t)}
   }
+  if(dry)return{res};
   z.remove('xl/calcChain.xml');
   z.file('xl/_rels/workbook.xml.rels',rel.replace(/<Relationship\b[^>]*calcChain[^>]*\/>/,''));
   z.file('[Content_Types].xml',ct.replace(/<Override\b[^>]*calcChain[^>]*\/>/,''));
@@ -559,20 +649,21 @@ function pmHome(){
   const ks=Object.keys(PMP),have=ks.filter(k=>st.pm[k]);let D=0,P=0;have.forEach(k=>{const t=pmTot(st.pm[k]);D+=t.d;P+=t.p});
   let h=`<div class="card pmtop">${lg(['arabia','az'])}<div><b>متابعة اللوجات</b><br><small>${have.length?'آخر تحديث: '+pmDate(Math.max(...have.map(k=>st.pm[k].ts))):'لسه ما اترفعش أي لوج'}</small></div></div>`;
   if(have.length)h+=`<div class="card"><div class="pmn"><span>مقفول <b class="ok">${D}</b></span><span>معلق <b class="wa">${P}</b></span></div>${pmBar(D,P)}</div>`;
-  h+=`<div class="actions"><button class="primary full" id="pmUp">رفع / تحديث ملفات اللوج</button><button class="secondary" id="pmSync">${st.tk?'نشر التحديث للمدير':'تحديث من الإنترنت'}</button><button class="secondary" id="pmEx">تصدير اللوج (جكرندا)</button><button class="secondary" id="pmSet">إعدادات</button></div><input type="file" id="pmF" accept=".xlsx,.xlsm" multiple hidden><div class="grid" id="g"></div>`;
+  h+=`<div class="actions"><button class="primary full" id="pmUp">رفع / تحديث ملفات اللوج</button><button class="secondary" id="pmSync">${st.tk?'نشر التحديث للمدير':'تحديث من الإنترنت'}</button><button class="secondary" id="pmEx">تصدير اللوج</button><button class="secondary" id="pmSet">إعدادات</button></div><input type="file" id="pmF" accept=".xlsx,.xlsm" multiple hidden><div class="grid" id="g"></div>`;
   app.innerHTML=h;
   for(const k of ks){const p=st.pm[k],b=document.createElement('button');b.className='card btn-card';
     if(p){const t=pmTot(p);b.innerHTML=`<span class="bc">${lg(PML[k])}<span><b>${PMP[k]}</b><br><small>مقفول ${t.d} · <span class="wa">معلق ${t.p}</span></small>${pmBar(t.d,t.p)}</span></span>`;b.onclick=()=>go(function pmP(){pmProject(k)},PMP[k])}
     else{b.innerHTML=`<span class="bc">${lg(PML[k])}<span><b>${PMP[k]}</b><br><small>لم يُرفع لوج بعد</small></span></span>`;b.disabled=true;b.style.opacity=.55}
     $('#g').appendChild(b)}
-  $('#pmUp').onclick=()=>$('#pmF').click();
+  if(MGR){['pmUp','pmEx'].forEach(i=>{const b=$('#'+i);if(b)b.remove()})}
+  $('#pmUp')&&($('#pmUp').onclick=()=>$('#pmF').click());
   $('#pmF').onchange=async e=>{let n=0,sk=[];for(const f of e.target.files){const k=pmGuess(f.name);if(!k){toast('مش عارف مشروع الملف: '+f.name);continue}
     try{toast('بقرا '+f.name+'...');const ab=await f.arrayBuffer();const r=await pmParseFile(ab);try{await idb('readwrite',k,ab)}catch(e){}st.pm[k]={ts:Date.now(),file:f.name,sheets:r.sheets,skipped:r.skipped};n++}catch(er){toast('تعذّرت قراءة '+f.name)}}
     if(n){save();toast('تم تحديث '+n+' مشروع');show()}};
   $('#pmSync').onclick=async()=>{try{if(!st.pw){toast('اكتب كلمة السر في الإعدادات الأول');return}
     if(st.tk){toast('بنشر...');await pmPush(st.tk,st.pw,st.pm);toast('اتنشر – المدير هيشوفه')}
     else{toast('بحدّث...');const r=await pmPull(st.pw);st.pm=r.pm;save();toast('تم التحديث');show()}}catch(e){toast('فشل: '+(e.message||'تأكد من كلمة السر والنت'))}};
-  $('#pmEx').onclick=()=>go(pmEx,'تصدير اللوج');
+  $('#pmEx')&&($('#pmEx').onclick=()=>go(pmEx,'تصدير اللوج'));
   $('#pmSet').onclick=()=>go(pmSettings,'إعدادات اللوحة');
   if(!st.tk&&st.pw&&!pmHome.auto){pmHome.auto=1;pmPull(st.pw).then(r=>{if(r.ts>Math.max(0,...Object.values(st.pm).map(p=>p.ts))){st.pm=r.pm;save();if(cur&&cur.fn===pmHome||/^pmHome/.test(cur&&cur.fn.name))show()}}).catch(()=>{})}
 }
@@ -597,34 +688,51 @@ function pmProject(k){
 
 /* ===== شاشة تصدير اللوج ===== */
 if(!st.exp)st.exp={};
-const exPend=()=>{const seen={},out=[];for(const e of st.hist){const m=EXMAP[e.id];if(!m)continue;const k=e.id+'|'+e.v.serial;if(st.exp[k]||seen[k])continue;seen[k]=1;out.push(Object.assign({k,id:e.id,sheet:m[0],tag:m[1]},e.v))}return out.sort((a,b)=>a.sheet.localeCompare(b.sheet)||a.serial-b.serial)};
 async function exDeliver(file,share){
   if(share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:file.name});return true}catch(e){if(e.name==='AbortError')return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);return true}
 function pmEx(){
   app.innerHTML='<div class="card">بحمّل...</div>';
   (async()=>{
-    const head=`<div class="card pmtop">${lg(['jac'])}<div><b>تصدير لوج جكرندا</b><br><small>الريكوستات الجديدة بتتضاف في آخر الشيت المناسب</small></div></div>`+(pmEx.msg?`<div class="card">${pmEx.msg}</div>`:'');pmEx.msg='';
-    const buf=await idb('readonly','jac').catch(()=>null);
-    if(!buf){app.innerHTML=head+'<p class="note">ارفع ملف لوج جكرندا (ONLINE-LOG-JR) الأول من لوحة المدير. ده الملف اللي هيتعدّل.</p>';return}
-    const V=await exVocab(buf),items=exPend().map(e=>Object.assign(e,exInfer(e.desc||'',V[e.sheet]||{L:[],A:[]})));
-    if(!items.length){app.innerHTML=head+'<p class="note">مفيش ريكوستات جديدة للتصدير. أي ريكوست تعمله من التطبيق هيظهر هنا.</p>';return}
-    app.innerHTML=head+items.map(e=>`<div class="card exr"><b>${esc((FORMS.find(f=>f.id===e.id)||{}).type||'')} #${esc(e.serial)}</b> <small>${fmtDate(e.date)}</small><div class="pmr">${esc(e.desc||'')}</div><div class="row"><div><label>النشاط</label><input class="xa" value="${esc(e.act)}"></div><div><label>المكان</label><input class="xl" value="${esc(e.loc)}"></div></div></div>`).join('')+`<p class="note">راجع النشاط والمكان لكل ريكوست (اتستنتجوا من الوصف) وعدّلهم لو محتاج.</p><div class="actions"><button class="primary full" id="exS">مشاركة اللوج محدّث</button><button class="secondary" id="exD">تنزيل</button></div>`;
+    const all=exPend();
+    if(!pmEx.p||!PROJ[pmEx.p])pmEx.p=(all[0]&&all[0].p)||'jac';
+    const p=pmEx.p;
+    const sel=`<div class="card"><label style="margin-top:0">المشروع</label><select id="exP">`+Object.keys(PROJ).map(q=>`<option value="${q}">${PROJ[q]} (${all.filter(e=>e.p===q).length})</option>`).join('')+`</select></div>`;
+    const head=`<div class="card pmtop">${lg(PL[p])}<div><b>تصدير لوج ${PROJ[p]}</b><br><small>الريكوستات الجديدة بتتضاف في آخر الشيت المناسب</small></div></div>`+sel+(pmEx.msg?`<div class="card">${pmEx.msg}</div>`:'');pmEx.msg='';
+    const bind=()=>{$('#exP').value=p;$('#exP').onchange=e=>{pmEx.p=e.target.value;show()}};
+    const mine=all.filter(e=>e.p===p);
+    const buf=await idb('readonly',p).catch(()=>null);
+    if(!buf){app.innerHTML=head+`<p class="note">ارفع ملف لوج ${PROJ[p]} الأول من لوحة المدير (رفع / تحديث ملفات اللوج). ده الملف اللي هيتعدّل.</p>`;bind();return}
+    if(!mine.length){app.innerHTML=head+'<p class="note">مفيش ريكوستات جديدة للتصدير في المشروع ده. أي ريكوست تعمله من التطبيق هيظهر هنا.</p>';bind();return}
+    let V={},dry;
+    try{V=await exVocab(buf);dry=await exportLog(buf,mine.map(e=>Object.assign({},e)),true)}catch(err){app.innerHTML=head+'<p class="note">مقدرتش أقرا ملف اللوج: '+esc(err.message||'')+'</p>';bind();return}
+    const dm={};dry.res.forEach(r=>dm[r.e.k]=r);
+    const have=mine.filter(e=>dm[e.k]&&dm[e.k].exists),items=mine.filter(e=>!(dm[e.k]&&dm[e.k].exists));
+    let h=head;
+    if(have.length)h+=`<div class="card"><small>${have.length} ريكوست أرقامهم موجودة أصلاً في اللوج وعليها بيانات (${have.slice(0,6).map(e=>e.serial).join('، ')}${have.length>6?'…':''}) ومش هتتضاف تاني.</small><div class="actions"><button class="secondary" id="exI">اعتبرهم متسجلين (إخفاء)</button></div></div>`;
+    if(!items.length){app.innerHTML=h;bind();const b=$('#exI');if(b)b.onclick=()=>{have.forEach(e=>st.exp[e.k]=1);save();show()};return}
+    for(const e of items){
+      const vs=V[e.sheet],vt=vs&&(vs[e.tag]||vs['*']),inf=exInfer(e.desc||'',vt),lf=e.cpr&&e.p==='s1718';
+      e.act=inf.act;e.loc=lf?inf.loc:(e.fm||inf.loc);e.floor=lf?(e.fm||inf.floor):inf.floor;e.hasF=!!(vs&&vs.hasF);e.nm=(dm[e.k]&&dm[e.k].name)||'';
+    }
+    h+=items.map(e=>`<div class="card exr"><b>${esc((FORMS.find(f=>f.id===e.id)||{}).type||'')} #${esc(e.serial)}</b> <small>${fmtDate(e.date)}</small><div class="pmr">${esc(e.desc||'')}</div><small>${esc(e.nm)}</small><div class="row"><div><label>النشاط</label><input class="xa" value="${esc(e.act)}"></div><div><label>المكان</label><input class="xl" value="${esc(e.loc)}"></div></div>${e.hasF?`<label>الدور</label><input class="xf" value="${esc(e.floor)}">`:''}</div>`).join('')+`<p class="note">راجع النشاط والمكان لكل ريكوست (اتستنتجوا من الوصف) وعدّلهم لو محتاج. الرقم والوصف والتاريخ والـ NAME بيتكتبوا تلقائي.</p><div class="actions"><button class="primary full" id="exS">مشاركة اللوج محدّث</button><button class="secondary" id="exD">تنزيل</button></div>`;
+    app.innerHTML=h;bind();
+    {const b=$('#exI');if(b)b.onclick=()=>{have.forEach(e=>st.exp[e.k]=1);save();show()}}
     const run=async share=>{
-      app.querySelectorAll('.exr').forEach((c,i)=>{items[i].act=c.querySelector('.xa').value.trim();items[i].loc=c.querySelector('.xl').value.trim()});
-      try{toast('بجهّز الملف...');const r=await exportLog(buf,items),name=(st.pm.jac&&st.pm.jac.file)||'ONLINE-LOG-JR.xlsx';
+      app.querySelectorAll('.exr').forEach((c,i)=>{items[i].act=c.querySelector('.xa').value.trim();items[i].loc=c.querySelector('.xl').value.trim();const f=c.querySelector('.xf');items[i].floor=f?f.value.trim():''});
+      try{toast('بجهّز الملف...');const r=await exportLog(buf,items),name=(st.pm[p]&&st.pm[p].file)||EXFILE[p];
         const ok=r.res.filter(x=>x.ok),bad=r.res.filter(x=>!x.ok);if(!ok.length){pmEx.msg='<b>مفيش حاجة اتضافت</b><br>'+bad.map(x=>esc(x.msg)).join('<br>');show();return}
         const file=new File([r.buf],name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
         if(!await exDeliver(file,share))return;
-        await idb('readwrite','jac',r.buf);ok.forEach(x=>st.exp[x.e.k]=1);
-        try{const p=await pmParseFile(r.buf);st.pm.jac={ts:Date.now(),file:name,sheets:p.sheets,skipped:p.skipped}}catch(e){}
+        await idb('readwrite',p,r.buf);ok.forEach(x=>st.exp[x.e.k]=1);
+        try{const q=await pmParseFile(r.buf);st.pm[p]={ts:Date.now(),file:name,sheets:q.sheets,skipped:q.skipped}}catch(e){}
         save();pmEx.msg='<b>اتضاف '+ok.length+' ريكوست للوج</b>'+(bad.length?'<br><span class="wa">'+bad.map(x=>esc(x.msg)).join('<br>')+'</span>':'');show();
       }catch(e){toast('فشل التصدير: '+(e.message||''))}};
     $('#exS').onclick=()=>run(true);$('#exD').onclick=()=>run(false);
   })();
 }
 
-cur=null;go(home,'ريكوستات المواقع',false);
+cur=null;if(MGR)go(pmHome,'متابعة اللوجات',false);else go(home,'ريكوستات المواقع',false);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(cur&&cur.fn===home)show()});
 window.addEventListener('appinstalled',()=>{deferredInstall=null;if(cur&&cur.fn===home)show()});
