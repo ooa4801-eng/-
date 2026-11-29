@@ -645,12 +645,21 @@ async function exportLog(buf,items,dry){
 
 /* ===== نشر / سحب لوج لكل مدير مشروع (ملف مشفر وباسورد لكل مشروع) ===== */
 const ghApiP=(p,pre)=>'https://api.github.com/repos/'+GH+'/contents/'+(pre||'data-')+p+'.enc';
+const sleepP=ms=>new Promise(r=>setTimeout(r,ms));
 async function pmPushProj(tk,p,pw,pm,buf,pre){
-  const H={Authorization:'Bearer '+tk,Accept:'application/vnd.github+json'};let sha;
-  const u=ghApiP(p,pre),r0=await fetch(u,{headers:H,cache:'no-store'});if(r0.ok)sha=(await r0.json()).sha;
+  const H={Authorization:'Bearer '+tk,Accept:'application/vnd.github+json'},u=ghApiP(p,pre);
   const payload={v:2,ts:Date.now(),p,file:pm.file,pm,xlsx:b64(new Uint8Array(buf))};
-  const r=await fetch(u,{method:'PUT',headers:H,body:JSON.stringify({message:'update '+p,content:btoa(await pmEnc(payload,pw)),sha})});
-  if(!r.ok)throw new Error('GitHub '+r.status);
+  const body=btoa(await pmEnc(payload,pw));let last='';
+  for(let a=0;a<4;a++){
+    if(a)await sleepP(2000*a);
+    let sha;const r0=await fetch(u,{headers:H,cache:'no-store'});if(r0.ok)sha=(await r0.json()).sha;
+    const r=await fetch(u,{method:'PUT',headers:H,body:JSON.stringify({message:'update '+(pre||'')+p,content:body,sha})});
+    if(r.ok)return;
+    let m='';try{m=((await r.json()).message||'').slice(0,60)}catch(e){}
+    last='GitHub '+r.status+(m?' '+m:'');
+    if(![403,409,422,429,500,502,503].includes(r.status))break;
+  }
+  throw new Error(last);
 }
 async function pmPushAll(){
   const res=[];
@@ -660,17 +669,22 @@ async function pmPushAll(){
     if(!pm){res.push(PMP[p]+': مفيش لوج مرفوع');continue}
     const buf=await idb('readonly',p).catch(()=>null);
     if(!buf){res.push(PMP[p]+': ارفع ملف اللوج تاني');continue}
-    const r=[];
+    const r=[];toast('بنشر '+PMP[p]+'...');
     if(pw){try{await pmPushProj(st.tk,p,pw,pm,buf);r.push('المدير اتنشر')}catch(e){r.push('المدير فشل '+(e.message||''))}}else r.push('مفيش باسورد للمدير');
     if(dpw){try{await pmPushProj(st.tk,p,dpw,pm,buf,'dir-');r.push('مدير المشروعات اتنشر')}catch(e){r.push('مدير المشروعات فشل '+(e.message||''))}}else r.push('مفيش باسورد لمدير المشروعات');
-    res.push(PMP[p]+': '+r.join(' · '));
+    res.push(PMP[p]+': '+r.join(' · '));await sleepP(1000);
   }
   return res;
 }
 async function pmFetchProj(p,pw,pre){
-  const r=await fetch(ghApiP(p,pre),{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+  const raw='https://raw.githubusercontent.com/'+GH+'/main/'+(pre||'data-')+p+'.enc?t='+Date.now();
+  let r=null;
+  try{r=await fetch(raw,{cache:'no-store'})}catch(e){r=null}
+  if(!r||(!r.ok&&r.status!==404)){
+    r=await fetch(ghApiP(p,pre),{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+  }
   if(r.status===404)throw new Error('لسه مفيش لوج منشور للمشروع ده');
-  if(!r.ok)throw new Error('GitHub '+r.status);
+  if(!r.ok)throw new Error(r.status===403||r.status===429?'GitHub مشغول دلوقتي (حد الطلبات). جرب بعد شوية.':'GitHub '+r.status);
   let d;try{d=await pmDec(await r.text(),pw)}catch(e){throw new Error('الباسورد غلط')}
   if(d.p!==p)throw new Error('الملف مش بتاع المشروع ده');
   return d;
@@ -700,19 +714,19 @@ function pmMgr(){
 }
 
 async function pmFetchDir(pw){
-  const out={},miss=[];let any=false,bad=false;
+  const out={},miss=[],err=[];let bad=false;
   for(const p of Object.keys(PMP)){
-    try{const d=await pmFetchProj(p,pw,'dir-');out[p]=d;any=true}
-    catch(e){if(e.message==='الباسورد غلط')bad=true;else if(/مفيش لوج/.test(e.message))miss.push(p);else throw e}
+    try{out[p]=await pmFetchProj(p,pw,'dir-')}
+    catch(e){if(e.message==='الباسورد غلط')bad=true;else if(/مفيش لوج/.test(e.message))miss.push(p);else err.push(p+': '+e.message)}
   }
-  if(!any){throw new Error(bad?'الباسورد غلط':'لسه مفيش لوجات منشورة')}
-  return{out,miss};
+  if(!Object.keys(out).length){throw new Error(bad?'الباسورد غلط':err.length?err[0]:'لسه مفيش لوجات منشورة')}
+  return{out,miss,err};
 }
 function pmDir(){
   document.title='مدير المشروعات';
   const am=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(am)am.content='مدير المشروعات';
   let data={};
-  const load=async pw=>{const r=await pmFetchDir(pw);st.mp=pw;st.pm={};data=r.out;
+  const load=async pw=>{const r=await pmFetchDir(pw);st.mp=pw;st.pm={};data=r.out;pmDir.err=r.err;
     for(const p in r.out){st.pm[p]=r.out[p].pm;await idb('readwrite',p,unb64(r.out[p].xlsx).buffer)}save();return r.miss};
   const login=msg=>{
     app.innerHTML=`<div class="card pmtop"><div><b>مدير المشروعات</b><br><small>كل لوجات المشاريع</small></div></div><div class="card"><label style="margin-top:0">الباسورد</label><input id="mpw" type="password" autocomplete="off">${msg?'<p class="note wa">'+esc(msg)+'</p>':''}</div><div class="actions"><button class="primary full" id="mgo">دخول</button></div>`;
@@ -724,6 +738,7 @@ function pmDir(){
     for(const p of Object.keys(PMP)){const m=st.pm[p];if(!m){h+=`<div class="card pmtop">${lg(PML[p])}<div><b>${PMP[p]}</b><br><small class="wa">لسه مفيش لوج منشور</small></div></div>`;continue}
       let D=0,W=0;for(const s of m.sheets){D+=Object.values(s.d).reduce((a,b)=>a+b,0);W+=s.p.length}
       h+=`<div class="card"><div class="pmtop" style="padding:0;margin:0">${lg(PML[p])}<div><b>${PMP[p]}</b><br><small>${esc(m.file)} · ${pmDate(m.ts)}</small><br><small>✅ ${D} · <span class="wa">⏳ ${W}</span></small></div></div><div class="actions"><button class="primary dl" data-p="${p}">تنزيل</button><button class="secondary sh" data-p="${p}">مشاركة</button></div></div>`}
+    if(pmDir.err&&pmDir.err.length)h+='<p class="note wa">مقدرتش أحمّل: '+esc(pmDir.err.join('، '))+'. دوس تحديث.</p>';
     h+=`<div class="actions"><button class="secondary" id="mre">تحديث</button><button class="secondary" id="mout">خروج</button></div>`;
     app.innerHTML=h;
     document.querySelectorAll('.dl').forEach(b=>b.onclick=async()=>{const f=await file(b.dataset.p);if(f)exDeliver(f,false)});
