@@ -191,7 +191,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 9 · لوحة المدير + تصدير اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 9.1 · لوحة المدير + تصدير اللوج';app.appendChild(vv);
 }
 function project(p){
   app.innerHTML='<div class="crumb">اختار نوع الورقة</div><div class="grid" id="g"></div>';
@@ -573,7 +573,7 @@ function pmHome(){
     if(st.tk){toast('بنشر...');await pmPush(st.tk,st.pw,st.pm);toast('اتنشر – المدير هيشوفه')}
     else{toast('بحدّث...');const r=await pmPull(st.pw);st.pm=r.pm;save();toast('تم التحديث');show()}}catch(e){toast('فشل: '+(e.message||'تأكد من كلمة السر والنت'))}};
   $('#pmEx').onclick=()=>go(pmEx,'تصدير اللوج');
-  $('#pmSet').onclick=()=>go(function pmSettings(){pmSettings()},'إعدادات اللوحة');
+  $('#pmSet').onclick=()=>go(pmSettings,'إعدادات اللوحة');
   if(!st.tk&&st.pw&&!pmHome.auto){pmHome.auto=1;pmPull(st.pw).then(r=>{if(r.ts>Math.max(0,...Object.values(st.pm).map(p=>p.ts))){st.pm=r.pm;save();if(cur&&cur.fn===pmHome||/^pmHome/.test(cur&&cur.fn.name))show()}}).catch(()=>{})}
 }
 function pmSettings(){
