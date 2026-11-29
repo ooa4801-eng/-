@@ -164,6 +164,7 @@ function home(){
   app.innerHTML='<div class="crumb">اختار المشروع</div><div class="grid" id="g"></div>';
   {const b=document.createElement('button');b.className='card btn-card';b.style.borderColor='var(--acc)';b.innerHTML='<span class="bc">'+lg(['arabia','az'])+'<span><b>الخطابات</b><br><small>العربية · أبو زهرة</small></span></span><span class="n">'+st.presets.length+' جهات</span>';b.onclick=()=>go(lettersHome,'الخطابات');$('#g').appendChild(b)}
   if(deferredInstall||(isIOS&&!standalone)){const b=document.createElement('button');b.className='card btn-card';b.style.borderColor='#1d7a4b';b.innerHTML='<span><b>تثبيت التطبيق على الموبايل</b><br><small>يتفتح من أيقونة زي أي تطبيق</small></span><span class="n">تثبيت</span>';b.onclick=async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;show()}else toast('من زرار المشاركة اختار: إضافة إلى الشاشة الرئيسية')};$('#g').appendChild(b)}
+  {const b=document.createElement('button');b.className='card btn-card';b.style.borderColor='var(--acc)';b.innerHTML='<span class="bc"><span class="lg" style="font-size:24px">📋</span><span><b>قائمة طلبات (دفعة واحدة)</b><br><small>الصق القائمة وتطلع كل الورق</small></span></span>';b.onclick=()=>go(batchScreen,'قائمة طلبات');$('#g').appendChild(b)}
   for(const p in PROJ){
     const n=FORMS.filter(f=>f.proj===p).length;
     const b=document.createElement('button');b.className='card btn-card';
@@ -327,6 +328,80 @@ function letterScreen(p,init){
     if(!done){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
     p.last=Math.max(+v.serial,0);save();toast('تم – التالي '+(p.last+1));$('#l_serial').value=p.last+1;draw()};
   $('#share').onclick=()=>fin('share');$('#dl').onclick=()=>fin('dl');draw();
+}
+
+/* ---------- batch list ---------- */
+const A2L=s=>s.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-0x660).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-0x6F0);
+const KW=[['pour',/(اذن|إذن)\s*صب/],['survey',/مساحة|مساحه|بلتات|كفر\s*تسليم/],['elec',/كهرب|كابل|لوحة|اضاءة|إضاءة/],['mech',/سباك|صرف|تغذية|حريق|تكييف|ميكانيك|مواسير|طلمبات|مضخ/],['arch',/بياض|محارة|محاره|سيراميك|دهان|رخام|عزل|معماري|بلاط|جبس|نجارة\s*ابواب|الوميتال|زجاج/],['civil',/./]];
+function guessType(t){for(const[k,r]of KW)if(r.test(t))return k}
+function projOpts(proj){const o=[];for(const f of FORMS.filter(x=>x.proj===proj)){if(f.marks){o.push({f,mark:'elec',label:'كهرباء',key:'elec'},{f,mark:'mech',label:'ميكانيكا',key:'mech'})}else o.push({f,label:f.type,key:f.id.split('-').pop()})}return o}
+function parseList(txt){
+  const items=[];let buf=[];const tdy=new Date();
+  const lines=txt.split('\n').map(x=>x.trim()).filter(Boolean).filter(x=>!/^(ريكويستات|ريكوستات|الريكوستات|ريكوست|طلبات|قائمة[^\d]*)[:\s]*$/.test(x));
+  for(const ln of lines){
+    buf.push(ln);const c=A2L(ln);
+    const m=c.match(/(\d{1,2})\s*[\/\-\.]\s*(\d{1,2})(?:\s*[\/\-\.]\s*(\d{2,4}))?\s*$/);
+    if(m){const text=(buf.slice(0,-1).concat([ln.slice(0,m.index)])).join(' ').replace(/\s+/g,' ').trim();
+      let y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):tdy.getFullYear();const d=+m[1],mo=+m[2];
+      let dt=new Date(y,mo-1,d);if(!m[3]&&dt-tdy>120*864e5){dt=new Date(y-1,mo-1,d)}
+      items.push({text,date:dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')});buf=[]}
+  }
+  if(buf.length)items.push({text:buf.join(' ').replace(/\s+/g,' ').trim(),date:today()});
+  return items.map((x,i)=>({...x,i}));
+}
+function batchVals(o,row,serial,prefix){
+  const f=o.f,v={serial:String(serial),date:row.date};if(o.mark)v.mark=o.mark;
+  let t=row.text.trim();
+  const isPour=f.id.endsWith('pour');
+  if(isPour){
+    const base=t.replace(/^(اذن|إذن)\s*صب\s*/,'').trim();
+    const bm=base.match(/(عمارة|مبنى|بلوك)\s*[A-Za-z0-9٠-٩]+/);
+    const fl=base.match(/الدور\s+(\S+)/);
+    const has=k=>f.fields.some(x=>x.k===k);
+    if(has('desc')){v.desc=t;v.elem=base;if(has('loc'))v.loc=fl?fl[1]:''}
+    else{v.elem=bm?base.replace(bm[0],'').replace(/\s+/g,' ').trim():base;if(has('loc'))v.loc=bm?bm[0]:''}
+  }else{v.desc=(prefix&&!/^(تسليم|استلام)/.test(t)?prefix:'')+t}
+  f.fields.filter(x=>x.kind==='text'&&v[x.k]==null).forEach(x=>v[x.k]=x.def_||'');
+  return v;
+}
+function batchScreen(){
+  const proj=st.bproj||'s1718';
+  app.innerHTML=`<div class="card"><label>المشروع</label><select id="b_proj">${Object.keys(PROJ).map(p=>`<option value="${p}">${PROJ[p]}</option>`).join('')}</select>
+  <label>الصق القائمة (سطر لكل طلب وآخره التاريخ يوم/شهر)</label><textarea id="b_txt" style="min-height:190px" placeholder="اذن صب سقف الدور التامن عمارة I ٣٠/١١&#10;حدادة سقف الدور الثاني عمارة B ٢٩/١١"></textarea>
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="b_pre" checked style="width:auto"> أضف "تسليم أعمال" في أول وصف الريكوستات</label></div>
+  <div class="actions"><button class="primary full" id="b_go">تحليل القائمة</button></div><div id="b_out"></div>`;
+  $('#b_proj').value=proj;
+  $('#b_go').onclick=()=>{st.bproj=$('#b_proj').value;save();const items=parseList($('#b_txt').value);if(!items.length){toast('القائمة فاضية');return}
+    const opts=projOpts(st.bproj);for(const r of items){const k=r.text&&guessType(r.text);r.opt=Math.max(0,opts.findIndex(o=>o.key===k));if(opts.findIndex(o=>o.key===k)<0){const c=opts.findIndex(o=>o.key==='civil');r.opt=c<0?0:c}}
+    batchRows(items,opts,$('#b_pre').checked?'تسليم أعمال ':'')};
+}
+function batchRows(items,opts,prefix){
+  const out=$('#b_out');
+  const assign=()=>{items.sort((a,b)=>a.date.localeCompare(b.date)||a.i-b.i);const nx={};for(const r of items){const id=opts[r.opt].f.id;nx[id]=nx[id]!=null?nx[id]+1:last(opts[r.opt].f)+1;r.serial=nx[id]}};
+  const draw=()=>{assign();
+    out.innerHTML=`<h2>${items.length} طلب – مرتبة من الأقدم للأحدث</h2><div class="grid" id="b_g"></div><div class="actions"><button class="primary full" id="b_share">مشاركة الكل (واتساب)</button><button class="secondary full" id="b_dl">تحميل الكل PDF</button></div>`;
+    const g=$('#b_g');
+    items.forEach((r,idx)=>{const d=document.createElement('div');d.className='card';
+      d.innerHTML=`<div class="row"><div><label style="margin-top:0">التاريخ</label><input type="date" value="${r.date}"></div><div><label style="margin-top:0">النوع · السريال ${r.serial}</label><select>${opts.map((o,k)=>`<option value="${k}" ${k===r.opt?'selected':''}>${o.label}</option>`).join('')}</select></div></div><label>الوصف</label><textarea style="min-height:64px">${esc(r.text)}</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="secondary" style="flex:1;padding:9px">معاينة</button><button class="secondary" style="padding:9px 14px">حذف</button></div>`;
+      const[a,b,c]=[d.querySelector('input'),d.querySelector('select'),d.querySelector('textarea')];
+      a.onchange=()=>{r.date=a.value||r.date;draw()};b.onchange=()=>{r.opt=+b.value;draw()};c.oninput=()=>{r.text=c.value};
+      const bt=d.querySelectorAll('button');
+      bt[0].onclick=async()=>{const o=opts[r.opt];const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:20;overflow:auto;padding:12px';ov.innerHTML='<button class="secondary" style="position:sticky;top:0;margin-bottom:8px;width:100%">إغلاق</button><div class="pv"><canvas></canvas></div>';document.body.appendChild(ov);ov.querySelector('button').onclick=()=>ov.remove();await render(o.f,batchVals(o,r,r.serial,prefix),ov.querySelector('canvas'))};
+      bt[1].onclick=()=>{items.splice(idx,1);if(!items.length)out.innerHTML='';else draw()};
+      g.appendChild(d)});
+    const run=async mode=>{
+      const files=[],used={};
+      for(const r of items){const o=opts[r.opt],v=batchVals(o,r,r.serial,prefix);const blob=await makePdf(o.f,v);
+        let nm=(v.desc||v.elem||`${PROJ[o.f.proj]} ${o.f.type} ${v.serial}`).replace(/\s+/g,' ').trim().slice(0,90).replace(/[\\/:*?"<>|]/g,'-');
+        used[nm]=(used[nm]||0)+1;if(used[nm]>1)nm+=' ('+used[nm]+')';files.push(new File([blob],nm+'.pdf',{type:'application/pdf'}))}
+      let done=false;
+      if(mode==='share'&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:'ريكوستات'});done=true}catch(e){if(e.name==='AbortError')return}}
+      if(!done){for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,500))}}
+      for(const r of items){const o=opts[r.opt];st.last[o.f.id]=Math.max(st.last[o.f.id]!=null?st.last[o.f.id]:o.f.ser,r.serial);st.hist.unshift({id:o.f.id,v:batchVals(o,r,r.serial,prefix),ts:Date.now()})}
+      st.hist=st.hist.slice(0,300);save();toast('تم – '+files.length+' ملف');items.length=0;out.innerHTML='';$('#b_txt').value=''};
+    $('#b_share').onclick=()=>run('share');$('#b_dl').onclick=()=>run('dl');
+  };
+  draw();
 }
 
 cur=null;go(home,'ريكوستات المواقع',false);
