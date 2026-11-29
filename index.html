@@ -194,7 +194,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 9.5 · لوحة المدير + تصدير كل اللوجات';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 9.8 · لوحة المدير + تصدير كل اللوجات';app.appendChild(vv);
 }
 function project(p){
   app.innerHTML='<div class="crumb">اختار نوع الورقة</div><div class="grid" id="g"></div>';
@@ -646,14 +646,13 @@ async function exportLog(buf,items,dry){
 /* ===== نشر / سحب لوج لكل مدير مشروع (ملف مشفر وباسورد لكل مشروع) ===== */
 const ghApiP=(p,pre)=>'https://api.github.com/repos/'+GH+'/contents/'+(pre||'data-')+p+'.enc';
 const sleepP=ms=>new Promise(r=>setTimeout(r,ms));
-async function pmPushProj(tk,p,pw,pm,buf,pre){
-  const H={Authorization:'Bearer '+tk,Accept:'application/vnd.github+json'},u=ghApiP(p,pre);
-  const payload={v:2,ts:Date.now(),p,file:pm.file,pm,xlsx:b64(new Uint8Array(buf))};
+async function pmPushRaw(tk,name,pw,payload,msg){
+  const H={Authorization:'Bearer '+tk,Accept:'application/vnd.github+json'},u='https://api.github.com/repos/'+GH+'/contents/'+name+'.enc';
   const body=btoa(await pmEnc(payload,pw));let last='';
   for(let a=0;a<4;a++){
     if(a)await sleepP(2000*a);
     let sha;const r0=await fetch(u,{headers:H,cache:'no-store'});if(r0.ok)sha=(await r0.json()).sha;
-    const r=await fetch(u,{method:'PUT',headers:H,body:JSON.stringify({message:'update '+(pre||'')+p,content:body,sha})});
+    const r=await fetch(u,{method:'PUT',headers:H,body:JSON.stringify({message:msg||'update '+name,content:body,sha})});
     if(r.ok)return;
     let m='';try{m=((await r.json()).message||'').slice(0,60)}catch(e){}
     last='GitHub '+r.status+(m?' '+m:'');
@@ -661,18 +660,26 @@ async function pmPushProj(tk,p,pw,pm,buf,pre){
   }
   throw new Error(last);
 }
+async function pmPushProj(tk,p,pw,pm,buf){
+  return pmPushRaw(tk,'data-'+p,pw,{v:2,ts:Date.now(),p,file:pm.file,pm,xlsx:b64(new Uint8Array(buf))},'update '+p);
+}
 async function pmPushAll(){
   const res=[];
   for(const p of Object.keys(PMP)){
-    const pw=(st.mpw||{})[p],pm=st.pm[p],dpw=st.dpw;
-    if(!pw&&!dpw){res.push(PMP[p]+': مفيش باسورد (مدير المشروع ولا مدير المشروعات)');continue}
+    const pw=(st.mpw||{})[p],pm=st.pm[p];
     if(!pm){res.push(PMP[p]+': مفيش لوج مرفوع');continue}
+    if(!pw){res.push(PMP[p]+': مفيش باسورد للمدير (من الإعدادات)');continue}
     const buf=await idb('readonly',p).catch(()=>null);
     if(!buf){res.push(PMP[p]+': ارفع ملف اللوج تاني');continue}
-    const r=[];toast('بنشر '+PMP[p]+'...');
-    if(pw){try{await pmPushProj(st.tk,p,pw,pm,buf);r.push('المدير اتنشر')}catch(e){r.push('المدير فشل '+(e.message||''))}}else r.push('مفيش باسورد للمدير');
-    if(dpw){try{await pmPushProj(st.tk,p,dpw,pm,buf,'dir-');r.push('مدير المشروعات اتنشر')}catch(e){r.push('مدير المشروعات فشل '+(e.message||''))}}else r.push('مفيش باسورد لمدير المشروعات');
-    res.push(PMP[p]+': '+r.join(' · '));await sleepP(1000);
+    toast('بنشر '+PMP[p]+'...');
+    try{await pmPushProj(st.tk,p,pw,pm,buf);res.push(PMP[p]+': اتنشر للمدير')}catch(e){res.push(PMP[p]+': فشل '+(e.message||''))}
+    await sleepP(1000);
+  }
+  if(!st.dpw)res.push('مدير المشروعات: مفيش باسورد (من الإعدادات)');
+  else{
+    const pj={};for(const p of Object.keys(PMP)){const m=st.pm[p];if(!m)continue;
+      pj[p]={file:m.file,ts:m.ts,sheets:m.sheets.map(x=>({n:x.n,d:Object.values(x.d).reduce((a,b)=>a+b,0),p:x.p.length}))}}
+    try{await pmPushRaw(st.tk,'dir-status',st.dpw,{v:3,ts:Date.now(),pj},'status');res.push('مدير المشروعات: اتنشر ('+Object.keys(pj).length+' مشروع)')}catch(e){res.push('مدير المشروعات: فشل '+(e.message||''))}
   }
   return res;
 }
@@ -713,40 +720,39 @@ function pmMgr(){
   else login('');
 }
 
-async function pmFetchDir(pw){
-  const out={},miss=[],err=[];let bad=false;
-  for(const p of Object.keys(PMP)){
-    try{out[p]=await pmFetchProj(p,pw,'dir-')}
-    catch(e){if(e.message==='الباسورد غلط')bad=true;else if(/مفيش لوج/.test(e.message))miss.push(p);else err.push(p+': '+e.message)}
-  }
-  if(!Object.keys(out).length){throw new Error(bad?'الباسورد غلط':err.length?err[0]:'لسه مفيش لوجات منشورة')}
-  return{out,miss,err};
+async function pmFetchStatus(pw){
+  const raw='https://raw.githubusercontent.com/'+GH+'/main/dir-status.enc?t='+Date.now();
+  let r=null;try{r=await fetch(raw,{cache:'no-store'})}catch(e){r=null}
+  if(!r||(!r.ok&&r.status!==404))r=await fetch('https://api.github.com/repos/'+GH+'/contents/dir-status.enc',{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+  if(r.status===404)throw new Error('لسه مفيش حاجة منشورة');
+  if(!r.ok)throw new Error(r.status===403||r.status===429?'GitHub مشغول دلوقتي (حد الطلبات). جرب بعد شوية.':'GitHub '+r.status);
+  let d;try{d=await pmDec(await r.text(),pw)}catch(e){throw new Error('الباسورد غلط')}
+  if(!d||!d.pj)throw new Error('الملف مش بتاع مدير المشروعات');
+  return d;
 }
 function pmDir(){
   document.title='مدير المشروعات';
   const am=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(am)am.content='مدير المشروعات';
-  let data={};
-  const load=async pw=>{const r=await pmFetchDir(pw);st.mp=pw;st.pm={};data=r.out;pmDir.err=r.err;
-    for(const p in r.out){st.pm[p]=r.out[p].pm;await idb('readwrite',p,unb64(r.out[p].xlsx).buffer)}save();return r.miss};
+  let data=null;
+  const load=async pw=>{data=await pmFetchStatus(pw);st.mp=pw;st.ds=data;save()};
   const login=msg=>{
-    app.innerHTML=`<div class="card pmtop"><div><b>مدير المشروعات</b><br><small>كل لوجات المشاريع</small></div></div><div class="card"><label style="margin-top:0">الباسورد</label><input id="mpw" type="password" autocomplete="off">${msg?'<p class="note wa">'+esc(msg)+'</p>':''}</div><div class="actions"><button class="primary full" id="mgo">دخول</button></div>`;
-    $('#mgo').onclick=async()=>{const pw=$('#mpw').value.trim();if(!pw)return;try{toast('بحمّل...');const m=await load(pw);view(m)}catch(e){login(e.message||'مقدرتش أحمّل. تأكد من النت.')}};
+    app.innerHTML=`<div class="card pmtop"><div><b>مدير المشروعات</b><br><small>آخر تحديث لكل مشروع</small></div></div><div class="card"><label style="margin-top:0">الباسورد</label><input id="mpw" type="password" autocomplete="off">${msg?'<p class="note wa">'+esc(msg)+'</p>':''}</div><div class="actions"><button class="primary full" id="mgo">دخول</button></div>`;
+    $('#mgo').onclick=async()=>{const pw=$('#mpw').value.trim();if(!pw)return;try{toast('بحمّل...');await load(pw);view()}catch(e){login(e.message||'مقدرتش أحمّل. تأكد من النت.')}};
   };
-  const file=async p=>{const buf=await idb('readonly',p).catch(()=>null);if(!buf){toast('اضغط تحديث الأول');return null}return new File([buf],(st.pm[p]&&st.pm[p].file)||'LOG.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})};
-  const view=miss=>{
-    let h=`<div class="card pmtop"><div><b>مدير المشروعات</b><br><small>${Object.keys(st.pm).length} مشروع</small></div></div>`;
-    for(const p of Object.keys(PMP)){const m=st.pm[p];if(!m){h+=`<div class="card pmtop">${lg(PML[p])}<div><b>${PMP[p]}</b><br><small class="wa">لسه مفيش لوج منشور</small></div></div>`;continue}
-      let D=0,W=0;for(const s of m.sheets){D+=Object.values(s.d).reduce((a,b)=>a+b,0);W+=s.p.length}
-      h+=`<div class="card"><div class="pmtop" style="padding:0;margin:0">${lg(PML[p])}<div><b>${PMP[p]}</b><br><small>${esc(m.file)} · ${pmDate(m.ts)}</small><br><small>✅ ${D} · <span class="wa">⏳ ${W}</span></small></div></div><div class="actions"><button class="primary dl" data-p="${p}">تنزيل</button><button class="secondary sh" data-p="${p}">مشاركة</button></div></div>`}
-    if(pmDir.err&&pmDir.err.length)h+='<p class="note wa">مقدرتش أحمّل: '+esc(pmDir.err.join('، '))+'. دوس تحديث.</p>';
+  const view=()=>{
+    const d=data||st.ds;if(!d){login('');return}
+    let h=`<div class="card pmtop"><div><b>مدير المشروعات</b><br><small>آخر نشر: ${pmDate(d.ts)}</small></div></div>`;
+    for(const p of Object.keys(PMP)){const m=d.pj[p];
+      if(!m){h+=`<div class="card pmtop">${lg(PML[p])}<div><b>${PMP[p]}</b><br><small class="wa">لسه مفيش لوج منشور</small></div></div>`;continue}
+      let D=0,W=0;for(const x of m.sheets){D+=x.d;W+=x.p}
+      h+=`<details class="card pmd"><summary><span style="display:flex;gap:10px;align-items:center">${lg(PML[p])}<span><b>${PMP[p]}</b><br><small>${esc(m.file)}<br>اترفع: ${pmDate(m.ts)}</small></span></span><span>✅ ${D} · <span class="wa">⏳ ${W}</span></span></summary>`+m.sheets.map(x=>`<div class="pml"><b>${esc(x.n)}</b><div><span class="pmc">✅ ${x.d}</span> <span class="pmc wa">⏳ ${x.p}</span></div></div>`).join('')+'</details>';
+    }
     h+=`<div class="actions"><button class="secondary" id="mre">تحديث</button><button class="secondary" id="mout">خروج</button></div>`;
     app.innerHTML=h;
-    document.querySelectorAll('.dl').forEach(b=>b.onclick=async()=>{const f=await file(b.dataset.p);if(f)exDeliver(f,false)});
-    document.querySelectorAll('.sh').forEach(b=>b.onclick=async()=>{const f=await file(b.dataset.p);if(f)exDeliver(f,true)});
-    $('#mre').onclick=async()=>{try{toast('بحدّث...');view(await load(st.mp));toast('تم التحديث')}catch(e){if(e.message==='الباسورد غلط'){delete st.mp;save();login('الباسورد اتغير. اكتب الباسورد الجديد.')}else toast('فشل: '+(e.message||'تأكد من النت'))}};
-    $('#mout').onclick=()=>{delete st.mp;st.pm={};save();login('')};
+    $('#mre').onclick=async()=>{try{toast('بحدّث...');await load(st.mp);view();toast('تم التحديث')}catch(e){if(e.message==='الباسورد غلط'){delete st.mp;delete st.ds;save();login('الباسورد اتغير. اكتب الباسورد الجديد.')}else toast('فشل: '+(e.message||'تأكد من النت'))}};
+    $('#mout').onclick=()=>{delete st.mp;delete st.ds;data=null;save();login('')};
   };
-  if(st.mp&&Object.keys(st.pm).length){view();load(st.mp).then(m=>{if(cur&&cur.fn===pmDir)view(m)}).catch(e=>{if(e.message==='الباسورد غلط'){delete st.mp;save();login('الباسورد اتغير. اكتب الباسورد الجديد.')}})}
+  if(st.mp&&st.ds){view();load(st.mp).then(()=>{if(cur&&cur.fn===pmDir)view()}).catch(e=>{if(e.message==='الباسورد غلط'){delete st.mp;delete st.ds;save();login('الباسورد اتغير. اكتب الباسورد الجديد.')}})}
   else login('');
 }
 
@@ -765,6 +771,7 @@ function pmHome(){
     if(p){const t=pmTot(p);b.innerHTML=`<span class="bc">${lg(PML[k])}<span><b>${PMP[k]}</b><br><small>مقفول ${t.d} · <span class="wa">معلق ${t.p}</span></small>${pmBar(t.d,t.p)}</span></span>`;b.onclick=()=>go(function pmP(){pmProject(k)},PMP[k])}
     else{b.innerHTML=`<span class="bc">${lg(PML[k])}<span><b>${PMP[k]}</b><br><small>لم يُرفع لوج بعد</small></span></span>`;b.disabled=true;b.style.opacity=.55}
     $('#g').appendChild(b)}
+  if(!st.pw){const b=$('#pmSync');if(b)b.remove()}
   if(MGR){['pmUp','pmEx','pmPub'].forEach(i=>{const b=$('#'+i);if(b)b.remove()})}
   $('#pmUp')&&($('#pmUp').onclick=()=>$('#pmF').click());
   $('#pmF').onchange=async e=>{let n=0,sk=[];for(const f of e.target.files){const k=pmGuess(f.name);if(!k){toast('مش عارف مشروع الملف: '+f.name);continue}
@@ -779,7 +786,7 @@ function pmHome(){
   if(!st.tk&&st.pw&&!pmHome.auto){pmHome.auto=1;pmPull(st.pw).then(r=>{if(r.ts>Math.max(0,...Object.values(st.pm).map(p=>p.ts))){st.pm=r.pm;save();if(cur&&cur.fn===pmHome||/^pmHome/.test(cur&&cur.fn.name))show()}}).catch(()=>{})}
 }
 function pmSettings(){
-  app.innerHTML=`<div class="card"><p class="note">كلمة السر بتشفّر البيانات على GitHub. لازم تبقى نفسها عندك وعند المدير.</p><label>كلمة السر</label><input id="pw" type="text" value="${esc(st.pw||'')}"><label>توكن GitHub (للي بيرفع بس – سيبه فاضي عند المدير)</label><input id="tk" type="password" value="${esc(st.tk||'')}" placeholder="github_pat_..."></div><div class="card"><p class="note">باسورد لكل مدير مشروع (بينزل منه لوج مشروعه بس). اكتبها هنا بنفسك.</p>${Object.keys(PMP).map(p=>`<label>${PMP[p]}</label><input class="mpwi" data-p="${p}" type="password" autocomplete="off" value="${esc((st.mpw||{})[p]||'')}">`).join('')}</div><div class="card"><p class="note">باسورد مدير المشروعات (بينزل منه لوجات كل المشاريع). اكتبه هنا بنفسك.</p><label>مدير المشروعات</label><input id="dpw" type="password" autocomplete="off" value="${esc(st.dpw||'')}"></div><div class="actions"><button class="primary full" id="pmS">حفظ</button></div>`;
+  app.innerHTML=`<div class="card"><label style="margin-top:0">توكن GitHub (للنشر، عندك إنت بس)</label><input id="tk" type="password" value="${esc(st.tk||'')}" placeholder="github_pat_..."></div><div class="card"><p class="note">باسورد لكل مدير مشروع (بينزل منه لوج مشروعه بس). اكتبها هنا بنفسك.</p>${Object.keys(PMP).map(p=>`<label>${PMP[p]}</label><input class="mpwi" data-p="${p}" type="password" autocomplete="off" value="${esc((st.mpw||{})[p]||'')}">`).join('')}</div><div class="card"><p class="note">باسورد مدير المشروعات (بيشوف حالة كل المشاريع بس، من غير تنزيل). اكتبه هنا بنفسك.</p><label>مدير المشروعات</label><input id="dpw" type="password" autocomplete="off" value="${esc(st.dpw||'')}"></div><details class="card"><summary>قديم – مش مطلوب</summary><p class="note">كلمة سر الصفحة المشتركة القديمة (manager.html) وزرار المزامنة القديم. صفحات المديرين الجديدة (pm.html) وصفحة مدير المشروعات مش بتستخدمها. سيبها فاضية.</p><label>كلمة السر القديمة</label><input id="pw" type="text" value="${esc(st.pw||'')}"></details><div class="actions"><button class="primary full" id="pmS">حفظ</button></div>`;
   $('#pmS').onclick=()=>{st.pw=$('#pw').value.trim();st.tk=$('#tk').value.trim();st.dpw=$('#dpw').value.trim();st.mpw={};document.querySelectorAll('.mpwi').forEach(i=>{const v=i.value.trim();if(v)st.mpw[i.dataset.p]=v});save();toast('اتحفظ')};
 }
 function pmProject(k){
