@@ -171,6 +171,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 7 · 29/11 · فيه قائمة الطلبات';app.appendChild(vv);
 }
 function project(p){
   app.innerHTML='<div class="crumb">اختار نوع الورقة</div><div class="grid" id="g"></div>';
