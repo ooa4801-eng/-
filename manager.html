@@ -194,7 +194,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 9.9 · لوحة المدير + تصدير كل اللوجات';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 9.10 · لوحة المدير + تصدير كل اللوجات';app.appendChild(vv);
 }
 function project(p){
   app.innerHTML='<div class="crumb">اختار نوع الورقة</div><div class="grid" id="g"></div>';
@@ -711,7 +711,9 @@ async function pmPushAll(){
 
     const pj={};for(const p of Object.keys(PMP)){const m=st.pm[p];if(!m)continue;
       pj[p]={file:m.file,ts:m.ts,sheets:m.sheets.map(x=>({n:x.n,d:Object.values(x.d).reduce((a,b)=>a+b,0),p:x.p.length}))}}
-    try{await pmPushRaw(st.tk,'dir-status',st.dpw,{v:3,ts:Date.now(),pj},'status');res.push('مدير المشروعات: اتنشر ('+Object.keys(pj).length+' مشروع)')}catch(e){res.push('مدير المشروعات: فشل '+(e.message||''))}
+    try{await pmPushRaw(st.tk,'dir-status',st.dpw,{v:3,ts:Date.now(),pj},'status');res.push('مدير المشروعات: اتنشر ('+Object.keys(pj).length+' مشروع)');
+      try{const rv=await fetch('https://api.github.com/repos/'+GH+'/contents/dir-status.enc',{headers:{Authorization:'Bearer '+st.tk,Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+        const dv=await pmDec(await rv.text(),st.dpw);res.push(dv&&dv.pj?'اتأكدت: مدير المشروعات يدخل بالباسورد الحالي':'تحذير: ملف الحالة مش مظبوط')}catch(e){res.push('تحذير: ماقدرتش أتأكد إن مدير المشروعات يقدر يدخل بالباسورد الحالي')}}catch(e){res.push('مدير المشروعات: فشل '+(e.message||''))}
   }
   return res;
 }
@@ -724,7 +726,9 @@ async function pmFetchProj(p,pw,pre){
   }
   if(r.status===404)throw new Error('لسه مفيش لوج منشور للمشروع ده');
   if(!r.ok)throw new Error(r.status===403||r.status===429?'GitHub مشغول دلوقتي (حد الطلبات). جرب بعد شوية.':'GitHub '+r.status);
-  let d;try{d=await pmDec(await r.text(),pw)}catch(e){throw new Error('الباسورد غلط')}
+  let t;try{t=await r.text()}catch(e){throw new Error('النت قطع وأنا بحمّل. جرب تاني.')}
+  if(/^\s*</.test(t))throw new Error('رد غير متوقع من الموقع. جرب تاني بعد شوية.');
+  let d;try{d=await pmDec(t,pw)}catch(e){throw new Error('الباسورد غلط')}
   if(d.p!==p)throw new Error('الملف مش بتاع المشروع ده');
   return d;
 }
@@ -758,18 +762,31 @@ async function pmFetchStatus(pw){
   if(!r||(!r.ok&&r.status!==404))r=await fetch('https://api.github.com/repos/'+GH+'/contents/dir-status.enc',{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});
   if(r.status===404)throw new Error('لسه مفيش حاجة منشورة');
   if(!r.ok)throw new Error(r.status===403||r.status===429?'GitHub مشغول دلوقتي (حد الطلبات). جرب بعد شوية.':'GitHub '+r.status);
-  let d;try{d=await pmDec(await r.text(),pw)}catch(e){throw new Error('الباسورد غلط')}
+  let t;try{t=await r.text()}catch(e){throw new Error('النت قطع وأنا بحمّل. جرب تاني.')}
+  if(/^\s*</.test(t))throw new Error('رد غير متوقع من الموقع. جرب تاني بعد شوية.');
+  let d;try{d=await pmDec(t,pw)}catch(e){throw new Error('الباسورد غلط')}
   if(!d||!d.pj)throw new Error('الملف مش بتاع مدير المشروعات');
   return d;
 }
 async function pmFetchDet(p,pw){
-  const f='dir-det-'+p+'.enc',raw='https://raw.githubusercontent.com/'+GH+'/main/'+f+'?t='+Date.now();
-  let r=null;try{r=await fetch(raw,{cache:'no-store'})}catch(e){r=null}
-  if(!r||(!r.ok&&r.status!==404))r=await fetch('https://api.github.com/repos/'+GH+'/contents/'+f,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});
-  if(r.status===404)throw new Error('التفاصيل لسه ما اتنشرتش للمشروع ده');
-  if(!r.ok)throw new Error(r.status===403||r.status===429?'GitHub مشغول دلوقتي. جرب بعد شوية.':'GitHub '+r.status);
-  let d;try{d=await pmDec(await r.text(),pw)}catch(e){throw new Error('الباسورد غلط')}
-  if(d.p!==p||!d.sheets)throw new Error('الملف مش بتاع المشروع ده');
+  const f='dir-det-'+p+'.enc',api='https://api.github.com/repos/'+GH+'/contents/'+f;
+  const E=(m,code)=>{const e=new Error(m);e.code=code;return e};
+  const get=async mode=>{
+    let r=null;
+    if(mode==='raw'){try{r=await fetch('https://raw.githubusercontent.com/'+GH+'/main/'+f+'?t='+Date.now(),{cache:'no-store'})}catch(e){r=null}}
+    if(!r||(mode==='api')||(!r.ok&&r.status!==404))r=await fetch(api,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+    if(r.status===404)throw E('تفاصيل المشروع لسه متنشرتش. انشر من التطبيق (زرار نشر لمديري المشاريع).','missing');
+    if(!r.ok)throw E(r.status===403||r.status===429?'GitHub مشغول دلوقتي. جرب بعد شوية.':'مقدرتش أحمّل التفاصيل (GitHub '+r.status+'). جرب تاني.','net');
+    try{return await r.text()}catch(e){throw E('النت قطع وأنا بحمّل التفاصيل. جرب تاني.','net')}
+  };
+  let d=null;
+  for(const mode of ['raw','api']){
+    let t;try{t=await get(mode)}catch(e){if(e.code==='missing')throw e;if(mode==='api')throw e;continue}
+    if(/^\s*</.test(t)){continue}
+    try{d=await pmDec(t,pw);break}catch(e){d=null}
+  }
+  if(!d)throw E('مقدرتش أفك تفاصيل المشروع بالباسورد ده. غالبا التفاصيل اتنشرت بباسورد مدير مشروعات تاني أو النشر ما خلصش. انشر من التطبيق تاني وجرب. (الدخول سليم، مفيش داعي تغير الباسورد.)','undec');
+  if(d.p!==p||!d.sheets)throw E('الملف مش بتاع المشروع ده. انشر من التطبيق تاني.','undec');
   return d;
 }
 function pmDir(){
@@ -779,14 +796,14 @@ function pmDir(){
   const load=async pw=>{data=await pmFetchStatus(pw);st.mp=pw;st.ds=data;save()};
   const login=msg=>{
     app.innerHTML=`<div class="card pmtop"><div><b>مدير المشروعات</b><br><small>آخر تحديث لكل مشروع</small></div></div><div class="card"><label style="margin-top:0">الباسورد</label><input id="mpw" type="password" autocomplete="off">${msg?'<p class="note wa">'+esc(msg)+'</p>':''}</div><div class="actions"><button class="primary full" id="mgo">دخول</button></div>`;
-    $('#mgo').onclick=async()=>{const pw=$('#mpw').value.trim();if(!pw)return;try{toast('بحمّل...');await load(pw);view()}catch(e){login(e.message||'مقدرتش أحمّل. تأكد من النت.')}};
+    $('#mgo').onclick=async()=>{const pw=$('#mpw').value.trim();if(!pw)return;try{toast('بحمّل...');await load(pw);view()}catch(e){login(e.message==='الباسورد غلط'?'الباسورد غلط. لو الباسورد اتغير في التطبيق لازم عبدو ينشر تاني عشان الباسورد الجديد يشتغل.':(e.message||'مقدرتش أحمّل. تأكد من النت.'))}};
   };
   const SL={d:'مقفول',p:'معلق',x:'ملغي'};
   const detail=async p=>{
     app.innerHTML=`<div class="card pmtop">${lg(PML[p])}<div><b>${esc(PMP[p])}</b><br><small>بحمّل التفاصيل...</small></div></div>`;
     let d=det[p];
-    if(!d){try{d=det[p]=await pmFetchDet(p,st.mp)}catch(e){if(e.message==='الباسورد غلط'){delete st.mp;delete st.ds;save();login('الباسورد اتغير. اكتب الباسورد الجديد.');return}
-      app.innerHTML=`<div class="card pmtop">${lg(PML[p])}<div><b>${esc(PMP[p])}</b></div></div><p class="note wa">${esc(e.message)}</p><div class="actions"><button class="secondary" id="bk">رجوع</button></div>`;$('#bk').onclick=()=>view();return}}
+    if(!d){try{d=det[p]=await pmFetchDet(p,st.mp)}catch(e){
+      app.innerHTML=`<div class="card pmtop">${lg(PML[p])}<div><b>${esc(PMP[p])}</b></div></div><p class="note wa">${esc(e.message)}</p><div class="actions"><button class="primary" id="rt">إعادة المحاولة</button><button class="secondary" id="bk">رجوع</button></div>`;$('#bk').onclick=()=>view();$('#rt').onclick=()=>detail(p);return}}
     let si=0,fs='all',q='',lim=60;
     const draw=()=>{
       const sh=d.sheets[si],qq=q.trim().toLowerCase();
