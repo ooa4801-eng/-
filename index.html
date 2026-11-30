@@ -95,7 +95,10 @@ const SKEY=MGRP?'reqapp_pm_'+MGRP:'reqapp';
 let st={last:{},hist:[]};
 try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(s)st=Object.assign(st,s)}catch(e){}
 const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify(st))}catch(e){}if(window.__syncReady)syncSoon()};
-const last=f=>st.last[f.id]!=null?st.last[f.id]:f.ser;
+const gk=f=>{const t=exTarget(f.id,'elec');return t?t.p+'|'+t.sheet:f.id};
+const gForms=f=>{const k=gk(f);return FORMS.filter(x=>gk(x)===k)};
+const last=f=>Math.max(...gForms(f).map(x=>st.last[x.id]!=null?st.last[x.id]:x.ser));
+const setLast=(f,n)=>gForms(f).forEach(x=>st.last[x.id]=n);
 const imgs={};
 function loadImg(f){return imgs[f.id]||(imgs[f.id]=new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>{delete imgs[f.id];toast('مش قادر أحمّل ورقة النموذج – افتح النت مرة واحدة');j(new Error('img'))};i.src='forms/'+f.id+'.jpg'}))}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
@@ -195,7 +198,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 14 · حذف من السجل';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -227,7 +230,7 @@ function formScreen(f,init){
     const v=get();if(!v.serial||!v.date){toast('اكتب رقم الطلب والتاريخ');return}
     {const need=f.fields.filter(x=>x.kind==='text'&&!x.def_);if(need.length&&!need.some(x=>v[x.k]&&v[x.k].trim())){toast('اكتب الوصف الأول');return}}
     const ok=await deliver(f,v,mode);if(!ok)return;
-    st.last[f.id]=Math.max(+v.serial,0);st.hist.unshift({id:f.id,v,ts:Date.now()});st.hist=st.hist.slice(0,300);save();
+    setLast(f,Math.max(+v.serial,0));st.hist.unshift({id:f.id,v,ts:Date.now()});st.hist=st.hist.slice(0,300);save();
     toast('تم – الطلب الجاي رقم '+(+v.serial+1));$('#f_serial').value=+v.serial+1;
   };
   $('#share').onclick=()=>finish('share');$('#dl').onclick=()=>finish('dl');
@@ -251,18 +254,20 @@ function delHist(e){
   let msg='مسح طلب '+PROJ[f.proj]+' – '+f.type+' رقم '+e.v.serial+' من السجل؟';
   if(st.exp&&st.exp[k])msg+='\n\n⚠️ الطلب ده اتصدّر للوج قبل كده – مسحه من هنا مش بيشيله من ملف اللوج.';
   if(!confirm(msg))return;
-  const wasLast=n===last(f)&&!st.hist.some(x=>x.id===e.id&&+x.v.serial>n);
+  const G=gk(f),wasLast=n===last(f)&&!st.hist.some(x=>{const y=FORMS.find(z=>z.id===x.id);return y&&gk(y)===G&&+x.v.serial>n});
   st.hist=st.hist.filter(x=>syncKey(x)!==k);
   (st.del=st.del||{})[k]=Date.now();if(st.exp)delete st.exp[k];
-  if(wasLast&&confirm('ترجّع رقم الطلب الجاي ليبقى '+n+' (بدل '+(n+1)+')؟')){st.last[f.id]=n-1;(st.lt=st.lt||{})[f.id]=Date.now()}
+  if(wasLast&&confirm('ترجّع رقم الطلب الجاي ليبقى '+n+' (بدل '+(n+1)+')؟')){setLast(f,n-1);gForms(f).forEach(x=>(st.lt=st.lt||{})[x.id]=Date.now())}
   save();toast('اتمسح من السجل');show();
 }
 function settings(){
-  app.innerHTML='<p class="note">اكتب <b>آخر رقم</b> اتعمل في كل نوع. الطلب الجاي هيبدأ من اللي بعده.</p><div class="grid" id="g"></div>';
+  app.innerHTML='<p class="note">اكتب <b>آخر رقم</b> اتعمل في كل تاب لوج. الطلب الجاي هيبدأ من اللي بعده. الأنواع اللي بتتسجل في نفس التاب سريالها مشترك.</p><div class="grid" id="g"></div>';
+  const seen=new Set();
   for(const f of FORMS){
-    const d=document.createElement('div');d.className='card sr';
-    d.innerHTML=`<span>${PROJ[f.proj]}<br><small style="color:var(--mut)">${f.type}</small></span><input type="number" inputmode="numeric" value="${last(f)}">`;
-    d.querySelector('input').onchange=e=>{st.last[f.id]=+e.target.value||0;(st.lt=st.lt||{})[f.id]=Date.now();save();toast('اتحفظ')};
+    const k=gk(f);if(seen.has(k))continue;seen.add(k);
+    const G=gForms(f),t=exTarget(f.id,'elec'),d=document.createElement('div');d.className='card sr';
+    d.innerHTML=`<span>${PROJ[f.proj]}<br><small style="color:var(--mut)">${G.map(x=>x.type).join(' · ')}${t?' — تاب '+esc(t.sheet)+(G.length>1?' (سريال مشترك)':''):''}</small></span><input type="number" inputmode="numeric" value="${last(f)}">`;
+    d.querySelector('input').onchange=e=>{setLast(f,+e.target.value||0);G.forEach(x=>(st.lt=st.lt||{})[x.id]=Date.now());save();toast('اتحفظ')};
     $('#g').appendChild(d);
   }
   syncCard();
@@ -494,7 +499,7 @@ function pdfFromPages(pgs){
 }
 function batchRows(items,opts,prefix){
   const out=$('#b_out');let busy=false;
-  const assign=()=>{items.sort((a,b)=>a.date.localeCompare(b.date)||a.i-b.i);const nx={};for(const r of items){const id=opts[r.opt].f.id;nx[id]=nx[id]!=null?nx[id]+1:last(opts[r.opt].f)+1;r.serial=nx[id]}};
+  const assign=()=>{items.sort((a,b)=>a.date.localeCompare(b.date)||a.i-b.i);const nx={};for(const r of items){const f=opts[r.opt].f,id=gk(f);nx[id]=nx[id]!=null?nx[id]+1:last(f)+1;r.serial=nx[id]}};
   const strip=t=>t.replace(/^(اذن|إذن)\s*صب\s*/,'').trim();
   const isDup=r=>{const k=strip(r.text);return k.length>3&&st.hist.some(h=>h.v.date===r.date&&[h.v.desc,h.v.elem].some(s=>s&&s.includes(k)))};
   const draw=()=>{assign();
@@ -532,7 +537,7 @@ function batchRows(items,opts,prefix){
         let done=false;
         if(mode!=='dl'&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:'ريكوستات'});done=true}catch(e){if(e.name==='AbortError'){pg.textContent='';return}}}
         if(!done){for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,500))}}
-        for(const{r,o,v}of jobs){st.last[o.f.id]=Math.max(st.last[o.f.id]!=null?st.last[o.f.id]:o.f.ser,r.serial);st.hist.unshift({id:o.f.id,v,ts:Date.now()})}
+        for(const{r,o,v}of jobs){setLast(o.f,Math.max(last(o.f),r.serial));st.hist.unshift({id:o.f.id,v,ts:Date.now()})}
         st.hist=st.hist.slice(0,300);st.bdraft='';save();toast('تم – '+jobs.length+' طلب');items.length=0;out.innerHTML='';$('#b_txt').value='';$('#b_cnt').textContent='';
       }catch(e){pg.textContent='حصل خطأ: '+e.message}
       finally{busy=false;btns.forEach(b=>b.disabled=false)}
@@ -588,6 +593,28 @@ function pmSheet(name,rows){
     if(k==='d'){const key=loc+'\u0001'+act;o.d[key]=(o.d[key]||0)+1}else o.p.push({n:g(row,'NU'),desc,loc,act,sd});
   }
   return any?o:null;
+}
+async function logMax(buf){
+  const out={};
+  for(const sh of await xlsxRead(buf)){
+    let H=null,hr=0;
+    for(let r=1;r<=6&&!H;r++){const row=sh.rows[r];if(!row)continue;const m=exHdrOf(row);if(m['NU']!=null&&m['DESCRIPTION']!=null){H=m;hr=r}}
+    if(!H)continue;let mx=0;
+    for(const r in sh.rows){if(+r<=hr)continue;const v=sh.rows[r][H['NU']],n=typeof v==='number'?v:parseInt(String(v==null?'':v).trim(),10);if(isFinite(n)&&n>mx&&n<1e6)mx=n}
+    out[sh.name.trim().toUpperCase()]=mx;
+  }
+  return out;
+}
+function applyLogMax(p,mx){
+  const done=new Set(),msg=[];
+  for(const f of FORMS.filter(x=>x.proj===p)){
+    const t=exTarget(f.id,'elec');if(!t)continue;const key=t.sheet.toUpperCase();
+    if(done.has(key)||mx[key]==null)continue;done.add(key);
+    const G=gk(f),hm=Math.max(0,...st.hist.filter(x=>{const y=FORMS.find(z=>z.id===x.id);return y&&gk(y)===G}).map(x=>+x.v.serial||0)),n=Math.max(mx[key],hm);
+    if(n!==last(f)){setLast(f,n);gForms(f).forEach(x=>(st.lt=st.lt||{})[x.id]=Date.now())}
+    msg.push('تاب '+t.sheet+': آخر رقم '+n+' → الطلب الجاي '+(n+1));
+  }
+  return msg;
 }
 async function pmParseFile(buf){const sheets=[],skipped=[];for(const s of await xlsxRead(buf)){const r=pmSheet(s.name,s.rows);r?sheets.push(r):skipped.push(s.name)}return{sheets,skipped}}
 
@@ -978,9 +1005,9 @@ function pmHome(){
   if(!st.pw){const b=$('#pmSync');if(b)b.remove()}
   if(MGR){['pmUp','pmEx','pmPub'].forEach(i=>{const b=$('#'+i);if(b)b.remove()})}
   $('#pmUp')&&($('#pmUp').onclick=()=>$('#pmF').click());
-  $('#pmF').onchange=async e=>{let n=0,sk=[];for(const f of e.target.files){const k=pmGuess(f.name);if(!k){toast('مش عارف مشروع الملف: '+f.name);continue}
-    try{toast('بقرا '+f.name+'...');const ab=await f.arrayBuffer();const r=await pmParseFile(ab);try{await idb('readwrite',k,ab)}catch(e){}st.pm[k]={ts:Date.now(),file:f.name,sheets:r.sheets,skipped:r.skipped};n++}catch(er){toast('تعذّرت قراءة '+f.name)}}
-    if(n){save();toast('تم تحديث '+n+' مشروع');show()}};
+  $('#pmF').onchange=async e=>{let n=0,sk=[],adj=[];for(const f of e.target.files){const k=pmGuess(f.name);if(!k){toast('مش عارف مشروع الملف: '+f.name);continue}
+    try{toast('بقرا '+f.name+'...');const ab=await f.arrayBuffer();const r=await pmParseFile(ab);try{await idb('readwrite',k,ab)}catch(e){}st.pm[k]={ts:Date.now(),file:f.name,sheets:r.sheets,skipped:r.skipped};n++;try{adj.push(...applyLogMax(k,await logMax(ab)))}catch(x){}}catch(er){toast('تعذّرت قراءة '+f.name)}}
+    if(n){save();toast('تم تحديث '+n+' مشروع');show();if(adj.length)app.insertAdjacentHTML('afterbegin','<div class="card"><b>اتظبط السريال من اللوج</b><br>'+adj.map(esc).join('<br>')+'</div>')}};
   if($('#pmSync'))$('#pmSync').onclick=async()=>{try{if(!st.pw){toast('اكتب كلمة السر في الإعدادات الأول');return}
     if(st.tk){toast('بنشر...');await pmPush(st.tk,st.pw,st.pm);toast('اتنشر – المدير هيشوفه')}
     else{toast('بحدّث...');const r=await pmPull(st.pw);st.pm=r.pm;save();toast('تم التحديث');show()}}catch(e){toast('فشل: '+(e.message||'تأكد من كلمة السر والنت'))}};
