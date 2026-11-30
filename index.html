@@ -195,7 +195,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 13 · مزامنة + اختيار العمارة B17/B18';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 14 · حذف من السجل';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -240,17 +240,29 @@ function history(){
     const f=FORMS.find(x=>x.id===e.id);if(!f)continue;
     const d=document.createElement('div');d.className='card hist';
     const desc=(e.v.desc||e.v.elem||'').replace(/\n/g,' ');
-    d.innerHTML=`<div class="t"><b>${PROJ[f.proj]} – ${f.type} – ${esc(e.v.serial)}</b><small>${fmtDate(e.v.date)} · ${esc(desc)}</small></div><button>فتح</button>`;
+    d.innerHTML=`<div class="t"><b>${PROJ[f.proj]} – ${f.type} – ${esc(e.v.serial)}</b><small>${fmtDate(e.v.date)} · ${esc(desc)}</small></div><button>فتح</button><button class="del" style="color:#b91c1c">حذف</button>`;
     d.querySelector('button').onclick=()=>go(()=>formScreen(f,Object.assign({},e.v,{serial:last(f)+1,date:today()})),PROJ[f.proj]+' – '+f.type);
+    d.querySelector('.del').onclick=()=>delHist(e);
     $('#g').appendChild(d);
   }
+}
+function delHist(e){
+  const f=FORMS.find(x=>x.id===e.id),k=e.id+'|'+e.v.serial,n=+e.v.serial;
+  let msg='مسح طلب '+PROJ[f.proj]+' – '+f.type+' رقم '+e.v.serial+' من السجل؟';
+  if(st.exp&&st.exp[k])msg+='\n\n⚠️ الطلب ده اتصدّر للوج قبل كده – مسحه من هنا مش بيشيله من ملف اللوج.';
+  if(!confirm(msg))return;
+  const wasLast=n===last(f)&&!st.hist.some(x=>x.id===e.id&&+x.v.serial>n);
+  st.hist=st.hist.filter(x=>syncKey(x)!==k);
+  (st.del=st.del||{})[k]=Date.now();if(st.exp)delete st.exp[k];
+  if(wasLast&&confirm('ترجّع رقم الطلب الجاي ليبقى '+n+' (بدل '+(n+1)+')؟')){st.last[f.id]=n-1;(st.lt=st.lt||{})[f.id]=Date.now()}
+  save();toast('اتمسح من السجل');show();
 }
 function settings(){
   app.innerHTML='<p class="note">اكتب <b>آخر رقم</b> اتعمل في كل نوع. الطلب الجاي هيبدأ من اللي بعده.</p><div class="grid" id="g"></div>';
   for(const f of FORMS){
     const d=document.createElement('div');d.className='card sr';
     d.innerHTML=`<span>${PROJ[f.proj]}<br><small style="color:var(--mut)">${f.type}</small></span><input type="number" inputmode="numeric" value="${last(f)}">`;
-    d.querySelector('input').onchange=e=>{st.last[f.id]=+e.target.value||0;save();toast('اتحفظ')};
+    d.querySelector('input').onchange=e=>{st.last[f.id]=+e.target.value||0;(st.lt=st.lt||{})[f.id]=Date.now();save();toast('اتحفظ')};
     $('#g').appendChild(d);
   }
   syncCard();
@@ -426,10 +438,11 @@ function batchScreen(){
   <label>الصق القائمة (سطر لكل طلب)</label><textarea id="b_txt" style="min-height:190px" placeholder="اذن صب سقف الدور التامن عمارة I ٣٠/١١&#10;حدادة سقف الدور الثاني عمارة B ٢٩/١١&#10;&#10;أو من غير تاريخ في كل سطر، أو تاريخ لوحده فوق مجموعة أسطر"></textarea>
   <div id="b_cnt" style="font-size:14px;color:var(--mut);margin-top:6px;line-height:1.7"></div>
   <div class="row"><div><label>تقسيم القائمة</label><select id="b_mode"><option value="line">كل سطر = طلب</option><option value="end">الطلب بينتهي بتاريخ (يدمج الأسطر)</option></select></div><div><label>تاريخ الأسطر اللي من غير تاريخ</label><input type="date" id="b_def" value="${today()}"></div></div>
-  <label>العمارة (لو الوصف مفيهوش «عمارة 17» أو «عمارة 18»)</label><select id="b_bd"><option>B17</option><option>B18</option></select>
+  <div id="b_bdw"><label>العمارة (لو الوصف مفيهوش «عمارة 17» أو «عمارة 18»)</label><select id="b_bd"><option>B17</option><option>B18</option></select></div>
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="b_pre" ${st.bpre===false?'':'checked'} style="width:auto"> أضف "تسليم أعمال" في أول وصف الريكوستات</label></div>
   <div class="actions"><button class="secondary" id="b_clr">مسح</button><button class="primary" id="b_go">تحليل القائمة</button></div><div id="b_out"></div>`;
   $('#b_proj').value=proj;$('#b_mode').value=mode;$('#b_bd').value=st.bdef||'B18';
+  const tgl=()=>{$('#b_bdw').style.display=$('#b_proj').value==='s1718'?'':'none'};$('#b_proj').onchange=tgl;tgl();
   const txt=$('#b_txt');txt.value=st.bdraft||'';
   const parse=()=>parseList(txt.value,$('#b_mode').value,$('#b_def').value);
   const count=()=>{
@@ -1020,21 +1033,21 @@ function pmEx(){
     const have=mine.filter(e=>dm[e.k]&&dm[e.k].exists),items=mine.filter(e=>!(dm[e.k]&&dm[e.k].exists));
     let h=head;
     if(have.length)h+=`<div class="card"><small>${have.length} ريكوست أرقامهم موجودة أصلاً في اللوج وعليها بيانات (${have.slice(0,6).map(e=>e.serial).join('، ')}${have.length>6?'…':''}) ومش هتتضاف تاني.</small><div class="actions"><button class="secondary" id="exI">اعتبرهم متسجلين (إخفاء)</button></div></div>`;
-    if(!items.length){app.innerHTML=h;bind();const b=$('#exI');if(b)b.onclick=()=>{have.forEach(e=>st.exp[e.k]=1);save();show()};return}
+    if(!items.length){app.innerHTML=h;bind();const b=$('#exI');if(b)b.onclick=()=>{have.forEach(e=>st.exp[e.k]=Date.now());save();show()};return}
     for(const e of items){
       const vs=V[e.sheet],vt=vs&&(vs[e.tag]||vs['*']),inf=exInfer(e.desc||'',vt),lf=e.cpr&&e.p==='s1718';
       e.act=inf.act;e.loc=lf?inf.loc:(e.fm||inf.loc);e.floor=lf?(e.fm||inf.floor):inf.floor;e.hasF=!!(vs&&vs.hasF);e.nm=(dm[e.k]&&dm[e.k].name)||'';
     }
     h+=items.map(e=>`<div class="card exr"><b>${esc((FORMS.find(f=>f.id===e.id)||{}).type||'')} #${esc(e.serial)}</b> <small>${fmtDate(e.date)}</small><div class="pmr">${esc(e.desc||'')}</div><small>${esc(e.nm)}</small><div class="row"><div><label>النشاط</label><input class="xa" value="${esc(e.act)}"></div><div><label>المكان</label><input class="xl" value="${esc(e.loc)}"></div></div>${e.hasF?`<label>الدور</label><input class="xf" value="${esc(e.floor)}">`:''}</div>`).join('')+`<p class="note">راجع النشاط والمكان لكل ريكوست (اتستنتجوا من الوصف) وعدّلهم لو محتاج. الرقم والوصف والتاريخ والـ NAME بيتكتبوا تلقائي.</p><div class="actions"><button class="primary full" id="exS">مشاركة اللوج محدّث</button><button class="secondary" id="exD">تنزيل</button></div>`;
     app.innerHTML=h;bind();
-    {const b=$('#exI');if(b)b.onclick=()=>{have.forEach(e=>st.exp[e.k]=1);save();show()}}
+    {const b=$('#exI');if(b)b.onclick=()=>{have.forEach(e=>st.exp[e.k]=Date.now());save();show()}}
     const run=async share=>{
       app.querySelectorAll('.exr').forEach((c,i)=>{items[i].act=c.querySelector('.xa').value.trim();items[i].loc=c.querySelector('.xl').value.trim();const f=c.querySelector('.xf');items[i].floor=f?f.value.trim():''});
       try{toast('بجهّز الملف...');const r=await exportLog(buf,items),name=(st.pm[p]&&st.pm[p].file)||EXFILE[p];
         const ok=r.res.filter(x=>x.ok),bad=r.res.filter(x=>!x.ok);if(!ok.length){pmEx.msg='<b>مفيش حاجة اتضافت</b><br>'+bad.map(x=>esc(x.msg)).join('<br>');show();return}
         const file=new File([r.buf],name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
         if(!await exDeliver(file,share))return;
-        await idb('readwrite',p,r.buf);ok.forEach(x=>st.exp[x.e.k]=1);
+        await idb('readwrite',p,r.buf);ok.forEach(x=>st.exp[x.e.k]=Date.now());
         try{const q=await pmParseFile(r.buf);st.pm[p]={ts:Date.now(),file:name,sheets:q.sheets,skipped:q.skipped}}catch(e){}
         save();pmEx.msg='<b>اتضاف '+ok.length+' ريكوست للوج</b>'+(bad.length?'<br><span class="wa">'+bad.map(x=>esc(x.msg)).join('<br>')+'</span>':'');show();
       }catch(e){toast('فشل التصدير: '+(e.message||''))}};
@@ -1049,17 +1062,26 @@ const syncKey=e=>e.id+'|'+e.v.serial;
 const syncSort=a=>a.sort((x,y)=>(y.ts||0)-(x.ts||0)||syncKey(x).localeCompare(syncKey(y)));
 function syncPack(){
   const pl={};(st.presets||[]).forEach(p=>pl[p.id]=p.last);
-  return{v:1,ts:Date.now(),hist:syncSort(st.hist.slice()).slice(0,600),last:st.last,exp:st.exp,pl};
+  return{v:2,ts:Date.now(),hist:syncSort(st.hist.slice()).slice(0,600),last:st.last,lt:st.lt||{},exp:st.exp,del:st.del||{},pl};
 }
-const syncCanon=o=>JSON.stringify([(o.hist||[]).map(e=>syncKey(e)+'@'+e.ts),Object.entries(o.last||{}).sort(),Object.keys(o.exp||{}).sort(),Object.entries(o.pl||{}).sort()]);
+const syncCanon=o=>JSON.stringify([(o.hist||[]).map(e=>syncKey(e)+'@'+e.ts),Object.entries(o.last||{}).sort(),Object.entries(o.lt||{}).sort(),Object.keys(o.exp||{}).sort(),Object.entries(o.del||{}).sort(),Object.entries(o.pl||{}).sort()]);
 function syncMerge(r){
-  const mine=new Set(st.hist.map(syncKey)),m=new Map();
-  for(const e of (r.hist||[]).concat(st.hist)){if(!e||!e.v)continue;const k=syncKey(e),o=m.get(k);if(!o||(e.ts||0)>(o.ts||0))m.set(k,e)}
+  const mine=new Set(st.hist.map(syncKey));
+  const del=Object.assign({},st.del||{});for(const k in r.del||{})del[k]=Math.max(del[k]||0,r.del[k]);st.del=del;
+  const live=e=>e&&e.v&&!(del[syncKey(e)]>=(e.ts||0)),m=new Map();
+  for(const e of (r.hist||[]).concat(st.hist)){if(!live(e))continue;const k=syncKey(e),o=m.get(k);if(!o||(e.ts||0)>(o.ts||0))m.set(k,e)}
   st.hist=syncSort([...m.values()]).slice(0,600);
-  for(const k in r.last||{})st.last[k]=Math.max(st.last[k]!=null?st.last[k]:-1,r.last[k]);
-  Object.assign(st.exp,r.exp||{});
+  const lt=Object.assign({},st.lt||{});st.lt=lt;const top={};st.hist.forEach(e=>top[e.id]=Math.max(top[e.id]||0,+e.v.serial||0));
+  for(const k in r.last||{}){
+    const rt=(r.lt||{})[k]||0,mt=lt[k]||0;
+    if(st.last[k]==null||rt>mt){st.last[k]=Math.max(r.last[k],top[k]||0);if(rt)lt[k]=rt}
+    else if(rt===mt)st.last[k]=Math.max(st.last[k],r.last[k]);
+  }
+  const ex=Object.assign({},r.exp||{},st.exp||{});
+  for(const k in ex)if(del[k]&&!(ex[k]>del[k]))delete ex[k];
+  st.exp=ex;
   for(const p of st.presets||[])if(r.pl&&r.pl[p.id]!=null)p.last=Math.max(p.last,r.pl[p.id]);
-  return(r.hist||[]).filter(e=>e&&e.v&&!mine.has(syncKey(e))).length;
+  return(r.hist||[]).filter(e=>live(e)&&!mine.has(syncKey(e))).length;
 }
 let syncBusy=false,syncErr='',syncTm;
 async function syncNow(manual,maxAge){
