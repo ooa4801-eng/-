@@ -198,7 +198,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.1 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -209,6 +209,71 @@ function project(p){
     b.onclick=()=>go(()=>formScreen(f),PROJ[p]+' – '+f.type);$('#g').appendChild(b);
   }
 }
+
+/* v10.1: similar-request check + floor edit */
+const dnorm=t=>String(t||'').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\u0621-\u064Aa-zA-Z0-9]+/g,' ').trim().toLowerCase();
+const DSTOP=new Set(['اذن','صب','طلب','استلام','اعمال','فحص','و','في','علي','من','ال','تسليم','رقم']);
+const dtoks=t=>dnorm(t).split(' ').map(w=>w.replace(/^ال(?=.{3,})/,'')).filter(w=>w&&!DSTOP.has(w));
+const dtext=(v)=>[v.bld,v.desc,v.elem].filter(Boolean).join(' ');
+const ORD=new Set(['اول','اولي','تاني','ثاني','ثانيه','ثالث','تالت','رابع','خامس','سادس','سابع','ثامن','تامن','تاسع','عاشر','ارضي','بدروم','سطح','روف','متكرر','مكرر']);
+const ordn=w=>({تاني:'ثاني',تالت:'ثالث',تامن:'ثامن',اولي:'اول',ثانيه:'ثاني'})[w]||w;
+const dkey=a=>[...new Set(a.filter(w=>/^[a-z]{0,2}\d+$/.test(w)||ORD.has(w)).map(ordn))].sort().join(',');
+const LOGC={};
+async function logRows(p){
+  if(LOGC[p]&&LOGC[p].t>Date.now()-6e4)return LOGC[p].r;
+  let r=[];
+  try{const buf=await idb('readonly',p);if(buf){for(const sh of await pmDetail(buf)){
+    const H={};sh.cols.forEach((c,i)=>{const u=c.toUpperCase();if(H[u]==null)H[u]=i+1});
+    const g=(row,...ks)=>{for(const k of ks)if(H[k]!=null&&row[H[k]])return row[H[k]];return''};
+    for(const row of sh.rows){if(row[0]==='x')continue;
+      r.push({sheet:sh.n,serial:g(row,'NU'),trade:String(g(row,'TRADE')).toUpperCase(),date:g(row,'SENDING DATE','DATE OF CASTING','DATE'),
+        text:[g(row,'DESCRIPTION'),g(row,'LOCATION','CLUSTER'),g(row,'FLOOR')].filter(Boolean).join(' ')})}}}}catch(e){}
+  LOGC[p]={t:Date.now(),r};return r;
+}
+function dupScore(a,b){
+  if(a.length<2||b.length<2)return 0;
+  if(dkey(a)!==dkey(b)&&(dkey(a)||dkey(b)))return 0;
+  const A=new Set(a),B=new Set(b);let i=0;A.forEach(x=>{if(B.has(x))i++});
+  const u=i/(A.size+B.size-i),c=i/Math.min(A.size,B.size);
+  return (u>=0.6||c>=0.9&&i>=3)?u:0;
+}
+async function dupLog(f,v){
+  const a=dtoks(dtext(v)+' '+(v.loc||'')),t=exTarget(f.id,v.mark),out=[];
+  const rows=await logRows(f.proj);
+  for(const r of rows){
+    if(t&&r.sheet!==t.sheet)continue;
+    if(t&&r.trade&&t.tag&&r.trade!==t.tag)continue;
+    if(dupScore(a,dtoks(r.text))>0)out.push({src:'log',serial:r.serial,date:r.date,text:r.text})
+  }
+  return out;
+}
+function dupFind(f,v,skipSerial){
+  const a=dtoks(dtext(v)+' '+(v.loc||'')),out=[];if(a.length<2)return[];
+  for(const h of st.hist){
+    const y=FORMS.find(z=>z.id===h.id);if(!y||y.proj!==f.proj)continue;
+    if(h.id===f.id&&String(h.v.serial)===String(skipSerial))continue;
+    if(st.exp&&st.exp[h.id+'|'+h.v.serial])continue;
+    if(dupScore(a,dtoks(dtext(h.v)))>0)out.push({src:'app',serial:h.v.serial,date:h.v.date,text:dtext(h.v),type:y.type})
+  }
+  return out.sort((x,y)=>(y.h.v.date||'').localeCompare(x.h.v.date||''));
+}
+function dupHtml(list){
+  if(!list.length)return'';
+  const n=list.length,fd=d=>/^\d{4}-\d\d-\d\d$/.test(d||'')?fmtDate(d):(d||'—');
+  list=list.slice().sort((x,y)=>String(y.date||'').localeCompare(String(x.date||'')));
+  return `<div class="card" style="border-color:#d97706;background:#fffbeb"><b>⚠️ ${n>2?'فيه '+n+' طلبات':n===2?'فيه طلبين':'فيه طلب'} شبه ده قبل كده</b><div><small>آخر واحد: ${fd(list[0].date)}</small></div>`+list.slice(0,4).map(x=>`<div><small>${x.src==='log'?'في اللوج':'في التطبيق (لسه مااتصدّرش)'} · رقم ${esc(x.serial)} · ${fd(x.date)} · ${esc(String(x.text)).slice(0,90)}</small></div>`).join('')+(n>4?`<small>… و ${n-4} تانيين</small>`:'')+`<small style="display:block;margin-top:4px">ده تنبيه بس، تقدر تكمّل عادي.</small></div>`;
+}
+const floorOf=e=>e.v.fl!=null&&e.v.fl!==''?e.v.fl:(e.id.endsWith('pour')?(e.v.loc||''):'');
+function editFloor(e){
+  const cur=floorOf(e);
+  const nv=prompt('الدور لطلب رقم '+e.v.serial+(cur?' (الحالي: '+cur+')':'')+':',cur);
+  if(nv===null)return;
+  const t=nv.trim(),k=e.id+'|'+e.v.serial;
+  e.v.fl=t;if(e.id.endsWith('pour'))e.v.loc=t;e.ts=Date.now();
+  let m='اتغير الدور';
+  if(st.exp&&st.exp[k])m+=' – الطلب ده اتصدّر للوج قبل كده، التغيير مش هيعدّل ملف اللوج';
+  save();toast(m);show();
+}
 function formScreen(f,init){
   const v=Object.assign({serial:last(f)+1,date:today(),mark:f.mark0},Object.fromEntries(f.fields.filter(x=>x.kind==='text').map(x=>[x.k,(x.opts&&(st.hist.find(h=>h.id===f.id&&h.v[x.k])||{v:{}}).v[x.k])||x.def_||''])),init||{});
   let h=`<div class="card"><div class="row"><div><label>رقم الطلب</label><input id="f_serial" type="number" inputmode="numeric" value="${v.serial}"></div><div><label>التاريخ</label><input id="f_date" type="date" value="${v.date}"></div></div>`;
@@ -218,11 +283,11 @@ function formScreen(f,init){
     const prev=[...new Set(st.hist.filter(x=>x.id===f.id&&x.v[fl.k]).map(x=>x.v[fl.k]))].slice(0,4);
     if(prev.length&&!fl.opts)h+=`<div class="chips" data-k="${fl.k}">`+prev.map(t=>`<button class="chip" type="button">${esc(t.replace(/\n/g,' '))}</button>`).join('')+'</div>';
   }
-  h+=`</div><div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div><p class="note">رقم الطلب بيتحفظ تلقائياً بعد الإنشاء، والطلب الجاي هيكمل منه.</p>`;
+  h+=`</div><div id="dupbox"></div><div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div><p class="note">رقم الطلب بيتحفظ تلقائياً بعد الإنشاء، والطلب الجاي هيكمل منه.</p>`;
   app.innerHTML=h;
   if(f.marks)$('#f_mark').value=v.mark||f.mark0;
   const get=()=>{const o={serial:$('#f_serial').value.trim(),date:$('#f_date').value};if(f.marks)o.mark=$('#f_mark').value;f.fields.filter(x=>x.kind==='text').forEach(x=>o[x.k]=$('#f_'+x.k).value);return o};
-  let tm;const draw=()=>render(f,get(),$('#cv'));
+  let tm;let ck=0;const chk=async()=>{const id=++ck;try{const v=get(),L=await dupLog(f,v);if(id!==ck)return;$('#dupbox').innerHTML=dupHtml(L.concat(dupFind(f,v,$('#f_serial').value.trim())))}catch(e){}};const draw=()=>{chk();render(f,get(),$('#cv'))};
   app.oninput=()=>{clearTimeout(tm);tm=setTimeout(draw,250)};
   document.querySelectorAll('.chips').forEach(c=>c.onclick=e=>{if(e.target.classList.contains('chip')){const k=c.dataset.k;const src=[...new Set(st.hist.filter(x=>x.id===f.id&&x.v[k]).map(x=>x.v[k]))].slice(0,4);const i=[...c.children].indexOf(e.target);$('#f_'+k).value=src[i];draw()}});
   $('#pvb').onclick=draw;
@@ -239,12 +304,23 @@ function formScreen(f,init){
 function history(){
   if(!st.hist.length){app.innerHTML='<div class="card">لسه مفيش طلبات اتعملت.</div>';return}
   app.innerHTML='<div class="grid" id="g"></div>';
-  for(const e of st.hist.slice(0,80)){
+  hdraw('');
+}
+function hdraw(q){
+  const g=$('#g');g.innerHTML='';
+  const qt=[],hn=document.createElement('i');
+  let list=st.hist;
+  if(qt.length){list=list.filter(e=>{const T=new Set(dtoks(dtext(e.v)+' '+e.v.serial));const tx=dnorm(dtext(e.v)+' '+e.v.serial);return qt.every(w=>T.has(w)||tx.includes(w))});
+    const ds=list.map(e=>e.v.date).filter(Boolean).sort();
+    hn.textContent=list.length?('لقيت '+list.length+' طلب · آخر واحد '+fmtDate(ds[ds.length-1])+(list.length>1?' · أول واحد '+fmtDate(ds[0]):'')):'مفيش طلب بالوصف ده';}
+  else hn.textContent='';
+  for(const e of list.slice(0,80)){
     const f=FORMS.find(x=>x.id===e.id);if(!f)continue;
     const d=document.createElement('div');d.className='card hist';
     const desc=(e.v.desc||e.v.elem||'').replace(/\n/g,' ');
-    d.innerHTML=`<div class="t"><b>${PROJ[f.proj]} – ${f.type} – ${esc(e.v.serial)}</b><small>${fmtDate(e.v.date)} · ${esc(desc)}</small></div><button>فتح</button><button class="del" style="color:#b91c1c">حذف</button>`;
-    d.querySelector('button').onclick=()=>go(()=>formScreen(f,Object.assign({},e.v,{serial:last(f)+1,date:today()})),PROJ[f.proj]+' – '+f.type);
+    d.innerHTML=`<div class="t"><b>${PROJ[f.proj]} – ${f.type} – ${esc(e.v.serial)}</b><small>${fmtDate(e.v.date)} · ${esc(desc)}</small>${f.proj==='s1718'?`<span style="display:flex;align-items:center;gap:8px;margin-top:4px"><small style="color:var(--ink);font-weight:600;display:inline">الدور: ${esc(floorOf(e)||'—')}</small><button class="fl" style="background:#fef3c7;padding:4px 10px">تغيير الدور</button></span>`:''}</div><button>فتح</button>${f.proj==='s1718'?'':''}<button class="del" style="color:#b91c1c">حذف</button>`;
+    {const b=d.querySelector('.fl');if(b)b.onclick=()=>editFloor(e)}
+    d.querySelector('button:not(.fl)').onclick=()=>go(()=>formScreen(f,Object.assign({},e.v,{serial:last(f)+1,date:today()})),PROJ[f.proj]+' – '+f.type);
     d.querySelector('.del').onclick=()=>delHist(e);
     $('#g').appendChild(d);
   }
@@ -552,7 +628,7 @@ const PMP={m37:'مروج – قطعة 37',m40:'مروج – قطعة 40',jac:'ج
 const PML={m37:['muj'],m40:['muj'],jac:['jac'],s22:['saw'],s1718:['saw'],s35:['saw']};
 const GH='ooa4801-eng/-',GHP='data.enc';
 function pmGuess(n){n=n.toLowerCase();if(/17\s*[,،&-]\s*18/.test(n))return's1718';if(/jr|jac/.test(n))return'jac';if(/22/.test(n))return's22';if(/35/.test(n))return's35';if(/37/.test(n))return'm37';if(/40/.test(n))return'm40';return null}
-const xu=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+const xu=s=>s.replace(/&#x([0-9a-fA-F]+);/g,(m,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(m,d)=>String.fromCodePoint(+d)).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
 const colN=a=>{let n=0;for(const c of a)n=n*26+c.charCodeAt(0)-64;return n-1};
 const cl=s=>String(s).replace(/\s+/g,' ').trim();
 const iso=v=>{if(typeof v==='number'&&v>20000)return new Date(Date.UTC(1899,11,30)+v*864e5).toISOString().slice(0,10);const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(v||''));return m?m[0]:''};
@@ -1063,7 +1139,7 @@ function pmEx(){
     if(!items.length){app.innerHTML=h;bind();const b=$('#exI');if(b)b.onclick=()=>{have.forEach(e=>st.exp[e.k]=Date.now());save();show()};return}
     for(const e of items){
       const vs=V[e.sheet],vt=vs&&(vs[e.tag]||vs['*']),inf=exInfer(e.desc||'',vt),lf=e.cpr&&e.p==='s1718';
-      e.act=inf.act;e.loc=lf?inf.loc:(e.fm||inf.loc);e.floor=lf?(e.fm||inf.floor):inf.floor;e.hasF=!!(vs&&vs.hasF);e.nm=(dm[e.k]&&dm[e.k].name)||'';
+      e.act=inf.act;e.loc=lf?inf.loc:(e.fm||inf.loc);e.floor=(e.p==='s1718'&&e.fl)?e.fl:(lf?(e.fm||inf.floor):inf.floor);e.hasF=!!(vs&&vs.hasF);e.nm=(dm[e.k]&&dm[e.k].name)||'';
     }
     h+=items.map(e=>`<div class="card exr"><b>${esc((FORMS.find(f=>f.id===e.id)||{}).type||'')} #${esc(e.serial)}</b> <small>${fmtDate(e.date)}</small><div class="pmr">${esc(e.desc||'')}</div><small>${esc(e.nm)}</small><div class="row"><div><label>النشاط</label><input class="xa" value="${esc(e.act)}"></div><div><label>المكان</label><input class="xl" value="${esc(e.loc)}"></div></div>${e.hasF?`<label>الدور</label><input class="xf" value="${esc(e.floor)}">`:''}</div>`).join('')+`<p class="note">راجع النشاط والمكان لكل ريكوست (اتستنتجوا من الوصف) وعدّلهم لو محتاج. الرقم والوصف والتاريخ والـ NAME بيتكتبوا تلقائي.</p><div class="actions"><button class="primary full" id="exS">مشاركة اللوج محدّث</button><button class="secondary" id="exD">تنزيل</button></div>`;
     app.innerHTML=h;bind();
