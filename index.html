@@ -52,7 +52,7 @@ textarea{min-height:92px;resize:vertical;line-height:1.6}
 .crumb{font-size:14px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8);font-weight:700;margin:0 2px 12px}
 .hist{display:flex;align-items:center;gap:10px;padding:12px 14px}
 .hist .t{flex:1;min-width:0}.hist .t b{display:block}.hist .t small{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hist button{font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 11px;color:var(--ink)}
+.hist button{font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 8px;color:var(--ink)}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#17202e;color:#fff;padding:11px 18px;border-radius:12px;z-index:9;font-size:15px;display:none}
 .note{font-size:13px;color:#e8edf4;text-shadow:0 1px 3px rgba(0,0,0,.8);margin:8px 2px;line-height:1.7}
 .sr{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;padding:10px 14px}
@@ -99,6 +99,14 @@ const gk=f=>{const t=exTarget(f.id,'elec');return t?t.p+'|'+t.sheet:f.id};
 const gForms=f=>{const k=gk(f);return FORMS.filter(x=>gk(x)===k)};
 const last=f=>Math.max(...gForms(f).map(x=>st.last[x.id]!=null?st.last[x.id]:x.ser));
 const setLast=(f,n)=>gForms(f).forEach(x=>st.last[x.id]=n);
+const freeList=f=>{const G=gk(f),a=(st.free&&st.free[G])||[],used=new Set(st.hist.filter(h=>{const y=FORMS.find(z=>z.id===h.id);return y&&gk(y)===G}).map(h=>+h.v.serial)),L=last(f);return [...new Set(a)].filter(n=>n>0&&n<=L&&!used.has(n)).sort((x,y)=>x-y)};
+const nextSerial=f=>{const fl=freeList(f);return fl.length?fl[0]:last(f)+1};
+const useSerial=(f,n)=>{const G=gk(f);if(st.free&&st.free[G])st.free[G]=st.free[G].filter(x=>x!==+n)};
+function freeSerial(f,n){
+  n=+n;if(!(n>0))return;const G=gk(f);st.free=st.free||{};const a=new Set(st.free[G]||[]);a.add(n);
+  while(a.has(last(f))){const L=last(f);a.delete(L);setLast(f,L-1);gForms(f).forEach(x=>(st.lt=st.lt||{})[x.id]=Date.now())}
+  st.free[G]=[...a].filter(x=>x<=last(f));
+}
 const imgs={};
 function loadImg(f){return imgs[f.id]||(imgs[f.id]=new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>{delete imgs[f.id];toast('مش قادر أحمّل ورقة النموذج – افتح النت مرة واحدة');j(new Error('img'))};i.src='forms/'+f.id+'.jpg'}))}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
@@ -180,7 +188,17 @@ function pdfTypeAr(f,v){
   if(f.id.endsWith('mepx'))return v.mark==='mech'?'ميكانيكا':(v.mark==='elec'?'كهرباء':f.type);
   return f.type;
 }
-function pdfName(f,v){
+const pdfAscii=t=>String(t||'').normalize('NFKD').replace(/[^A-Za-z0-9]+/g,'');
+const pdfCode=f=>({jac:'JR',m40:'MR40',s22:'SW22',s1718:'SW17-18',s35:'SW35'})[f.proj]||f.proj.toUpperCase();
+function pdfNameLatin(f,v){
+  const t=exTarget(f.id,v.mark)||{};
+  const bm=!v.bld&&/(?:^|[^A-Za-z0-9])([A-Za-z]\d{1,2})(?![A-Za-z0-9])/.exec(String(v.desc||'')+' '+String(v.elem||''));
+  const parts=[pdfAscii(v.serial),t.tag==='CPR'?'POUR':'IR'+(t.tag?'-'+t.tag:''),pdfAscii(v.bld||(bm&&bm[1]&&bm[1].toUpperCase())),pdfAscii(v.fl||v.loc),pdfCode(f)].filter(Boolean);
+  return parts.join('-')+'.pdf';
+}
+const canShareFiles=()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'])],'a.pdf',{type:'application/pdf'})]}))}catch(e){return false}};
+function pdfName(f,v,latin){
+  if(latin)return pdfNameLatin(f,v);
   let b=fnClean(v.desc||v.elem||'').replace(/^[.\s]+|[.\s]+$/g,'');
   if(b.length>70){const c=b.slice(0,70),k=c.lastIndexOf(' ');b=(k>35?c.slice(0,k):c).replace(/[.\s+-]+$/,'')}
   return b?b+'.pdf':pdfNameAlt(f,v);
@@ -192,7 +210,7 @@ function pdfNameAlt(f,v){
 }
 async function deliver(f,v,mode){
   const blob=await makePdf(f,v);
-  const name=pdfName(f,v);
+  const canSh=mode==='share'&&canShareFiles(),name=pdfName(f,v,canSh);
   const file=new File([blob],name,{type:'application/pdf'});
   if(mode==='share'&&navigator.canShare&&navigator.canShare({files:[file]})){
     try{await navigator.share({files:[file],title:name});return true}catch(e){if(e.name==='AbortError')return false}
@@ -221,14 +239,14 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.2 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.3 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
   app.innerHTML='<div class="crumb">اختار نوع الورقة</div><div class="grid" id="g"></div>';
   for(const f of FORMS.filter(x=>x.proj===p)){
     const b=document.createElement('button');b.className='card btn-card';
-    b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${f.type}</b><br><small>${f.id.endsWith('pour')?'إذن صب خرسانة':'طلب فحص واستلام أعمال'}</small></span></span><span class="n">التالي ${last(f)+1}</span>`;
+    b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${f.type}</b><br><small>${f.id.endsWith('pour')?'إذن صب خرسانة':'طلب فحص واستلام أعمال'}</small></span></span><span class="n">التالي ${nextSerial(f)}</span>`;
     b.onclick=()=>go(()=>formScreen(f),PROJ[p]+' – '+f.type);$('#g').appendChild(b);
   }
 }
@@ -301,9 +319,9 @@ function editFloor(e){
   if(st.exp&&st.exp[k])m+=' – الطلب ده اتصدّر للوج قبل كده، التغيير مش هيعدّل ملف اللوج';
   save();toast(m);show();
 }
-function formScreen(f,init){
-  const v=Object.assign({serial:last(f)+1,date:today(),mark:f.mark0},Object.fromEntries(f.fields.filter(x=>x.kind==='text').map(x=>[x.k,(x.opts&&(st.hist.find(h=>h.id===f.id&&h.v[x.k])||{v:{}}).v[x.k])||x.def_||''])),init||{});
-  let h=`<div class="card"><div class="row"><div><label>رقم الطلب</label><input id="f_serial" type="number" inputmode="numeric" value="${v.serial}"></div><div><label>التاريخ</label><input id="f_date" type="date" value="${v.date}"></div></div>`;
+function formScreen(f,init,edit){
+  const v=Object.assign({serial:nextSerial(f),date:today(),mark:f.mark0},Object.fromEntries(f.fields.filter(x=>x.kind==='text').map(x=>[x.k,(x.opts&&(st.hist.find(h=>h.id===f.id&&h.v[x.k])||{v:{}}).v[x.k])||x.def_||''])),init||{});
+  let h=(edit?`<div class="card" style="border-color:#2563eb;background:#eff6ff"><b>✏️ بتعدّل طلب رقم ${esc(edit.v.serial)}</b><br><small>عدّل اللي عايزه، وبعدين مشاركة أو تحميل، والتعديل بيتحفظ في السجل.</small></div>`:'')+`<div class="card"><div class="row"><div><label>رقم الطلب</label><input id="f_serial" type="number" inputmode="numeric" value="${v.serial}"></div><div><label>التاريخ</label><input id="f_date" type="date" value="${v.date}"></div></div>`;
   if(f.marks){h+=`<label>نوع الأعمال (العلامة السودا)</label><select id="f_mark"><option value="elec">كهرباء</option><option value="mech">ميكانيكا</option></select>`}
   for(const fl of f.fields.filter(x=>x.kind==='text')){
     h+=`<label>${fl.label}</label>`+(fl.opts?`<select id="f_${fl.k}">${fl.opts.map(o=>`<option ${o===v[fl.k]?'selected':''}>${o}</option>`).join('')}</select>`:fl.single?`<input id="f_${fl.k}" value="${esc(v[fl.k])}">`:`<textarea id="f_${fl.k}" placeholder="اكتب هنا...">${esc(v[fl.k])}</textarea>`);
@@ -322,8 +340,17 @@ function formScreen(f,init){
     const v=get();if(!v.serial||!v.date){toast('اكتب رقم الطلب والتاريخ');return}
     {const need=f.fields.filter(x=>x.kind==='text'&&!x.def_);if(need.length&&!need.some(x=>v[x.k]&&v[x.k].trim())){toast('اكتب الوصف الأول');return}}
     const ok=await deliver(f,v,mode);if(!ok)return;
-    setLast(f,Math.max(+v.serial,0));st.hist.unshift({id:f.id,v,ts:Date.now()});st.hist=st.hist.slice(0,300);save();
-    toast('تم – الطلب الجاي رقم '+(+v.serial+1));$('#f_serial').value=+v.serial+1;
+    if(edit){
+      const oldK=edit.id+'|'+edit.v.serial,newK=f.id+'|'+v.serial,ent={id:f.id,v,ts:Date.now()};
+      let warn='';
+      st.hist=st.hist.filter(x=>syncKey(x)!==oldK&&syncKey(x)!==newK);st.hist.unshift(ent);st.hist=st.hist.slice(0,300);
+      if(newK!==oldK){(st.del=st.del||{})[oldK]=Date.now();if(st.del[newK])delete st.del[newK];if(st.exp&&st.exp[oldK]){delete st.exp[oldK];warn=' – الرقم القديم كان متصدّر للوج، والرقم الجديد هيتصدّر من جديد'}}
+      if(newK!==oldK){useSerial(f,v.serial);if(+v.serial>last(f))setLast(f,+v.serial);if(!warn)freeSerial(f,+edit.v.serial)}else if(+v.serial>last(f))setLast(f,+v.serial);
+      edit=ent;save();toast('اتعدّل واتحفظ في السجل'+warn);return;
+    }
+    {const wasFree=freeList(f).includes(+v.serial);useSerial(f,v.serial);if(!wasFree)setLast(f,Math.max(+v.serial,0))}
+    st.hist.unshift({id:f.id,v,ts:Date.now()});st.hist=st.hist.slice(0,300);save();
+    {const nx=nextSerial(f);toast('تم – الطلب الجاي رقم '+nx);$('#f_serial').value=nx}
   };
   $('#share').onclick=()=>finish('share');$('#dl').onclick=()=>finish('dl');
   draw();
@@ -345,9 +372,10 @@ function hdraw(q){
     const f=FORMS.find(x=>x.id===e.id);if(!f)continue;
     const d=document.createElement('div');d.className='card hist';
     const desc=(e.v.desc||e.v.elem||'').replace(/\n/g,' ');
-    d.innerHTML=`<div class="t"><b>${PROJ[f.proj]} – ${f.type} – ${esc(e.v.serial)}</b><small>${fmtDate(e.v.date)} · ${esc(desc)}</small></div><button>فتح</button><button class="del" style="color:#b91c1c">حذف</button>`;
+    d.innerHTML=`<div class="t"><b>${PROJ[f.proj]} – ${f.type} – ${esc(e.v.serial)}</b><small>${fmtDate(e.v.date)} · ${esc(desc)}</small></div><button>فتح</button><button class="ed" style="background:#dbeafe">تعديل</button><button class="del" style="color:#b91c1c">حذف</button>`;
     
-    d.querySelector('button:not(.fl)').onclick=()=>go(()=>formScreen(f,Object.assign({},e.v,{serial:last(f)+1,date:today()})),PROJ[f.proj]+' – '+f.type);
+    d.querySelector('.ed').onclick=()=>go(()=>formScreen(f,Object.assign({},e.v),e),'تعديل – '+PROJ[f.proj]+' – '+f.type);
+    d.querySelector('button').onclick=()=>go(()=>formScreen(f,Object.assign({},e.v,{serial:nextSerial(f),date:today()})),PROJ[f.proj]+' – '+f.type);
     d.querySelector('.del').onclick=()=>delHist(e);
     $('#g').appendChild(d);
   }
@@ -357,11 +385,12 @@ function delHist(e){
   let msg='مسح طلب '+PROJ[f.proj]+' – '+f.type+' رقم '+e.v.serial+' من السجل؟';
   if(st.exp&&st.exp[k])msg+='\n\n⚠️ الطلب ده اتصدّر للوج قبل كده – مسحه من هنا مش بيشيله من ملف اللوج.';
   if(!confirm(msg))return;
-  const G=gk(f),wasLast=n===last(f)&&!st.hist.some(x=>{const y=FORMS.find(z=>z.id===x.id);return y&&gk(y)===G&&+x.v.serial>n});
+  const wasExp=!!(st.exp&&st.exp[k]);
   st.hist=st.hist.filter(x=>syncKey(x)!==k);
   (st.del=st.del||{})[k]=Date.now();if(st.exp)delete st.exp[k];
-  if(wasLast&&confirm('ترجّع رقم الطلب الجاي ليبقى '+n+' (بدل '+(n+1)+')؟')){setLast(f,n-1);gForms(f).forEach(x=>(st.lt=st.lt||{})[x.id]=Date.now())}
-  save();toast('اتمسح من السجل');show();
+  let note='';
+  if(!wasExp){freeSerial(f,n);note=' – رقم '+n+' رجع متاح وهو الجاي ('+nextSerial(f)+')'}
+  save();toast('اتمسح من السجل'+note);show();
 }
 function settings(){
   app.innerHTML='<p class="note">اكتب <b>آخر رقم</b> اتعمل في كل تاب لوج. الطلب الجاي هيبدأ من اللي بعده. الأنواع اللي بتتسجل في نفس التاب سريالها مشترك.</p><div class="grid" id="g"></div>';
@@ -370,7 +399,7 @@ function settings(){
     const k=gk(f);if(seen.has(k))continue;seen.add(k);
     const G=gForms(f),t=exTarget(f.id,'elec'),d=document.createElement('div');d.className='card sr';
     d.innerHTML=`<span>${PROJ[f.proj]}<br><small style="color:var(--mut)">${G.map(x=>x.type).join(' · ')}${t?' — تاب '+esc(t.sheet)+(G.length>1?' (سريال مشترك)':''):''}</small></span><input type="number" inputmode="numeric" value="${last(f)}">`;
-    d.querySelector('input').onchange=e=>{setLast(f,+e.target.value||0);G.forEach(x=>(st.lt=st.lt||{})[x.id]=Date.now());save();toast('اتحفظ')};
+    d.querySelector('input').onchange=e=>{setLast(f,+e.target.value||0);{const G2=gk(f);if(st.free&&st.free[G2])st.free[G2]=st.free[G2].filter(x=>x<=last(f))}G.forEach(x=>(st.lt=st.lt||{})[x.id]=Date.now());save();toast('اتحفظ')};
     $('#g').appendChild(d);
   }
   syncCard();
@@ -603,7 +632,7 @@ function pdfFromPages(pgs){
 }
 function batchRows(items,opts,prefix){
   const out=$('#b_out');let busy=false;
-  const assign=()=>{items.sort((a,b)=>a.date.localeCompare(b.date)||a.i-b.i);const nx={};for(const r of items){const f=opts[r.opt].f,id=gk(f);nx[id]=nx[id]!=null?nx[id]+1:last(f)+1;r.serial=nx[id]}};
+  const assign=()=>{items.sort((a,b)=>a.date.localeCompare(b.date)||a.i-b.i);const nx={};for(const r of items){const f=opts[r.opt].f,id=gk(f);const q=nx[id]||(nx[id]={fl:freeList(f),n:last(f)});r.serial=q.fl.length?q.fl.shift():++q.n}};
   const strip=t=>t.replace(/^(اذن|إذن)\s*صب\s*/,'').trim();
   const isDup=r=>{const k=strip(r.text);return k.length>3&&st.hist.some(h=>h.v.date===r.date&&[h.v.desc,h.v.elem].some(s=>s&&s.includes(k)))};
   const draw=()=>{assign();
@@ -632,17 +661,17 @@ function batchRows(items,opts,prefix){
         if(mode==='one'){
           const pages=[];
           for(let i=0;i<jobs.length;i++){pg.textContent=`جاري التجهيز ${i+1} / ${jobs.length} ...`;pages.push(await pageJpeg(jobs[i].o.f,jobs[i].v))}
-          files.push(new File([pdfFromPages(pages)],fnClean(`ريكوستات ${PROJ[jobs[0].o.f.proj]} ${jobs[0].v.date}`)+'.pdf',{type:'application/pdf'}));
+          files.push(new File([pdfFromPages(pages)],`Requests-${pdfCode(jobs[0].o.f)}-${jobs[0].v.date}.pdf`,{type:'application/pdf'}));
         }else{
           for(let i=0;i<jobs.length;i++){const{o,v}=jobs[i];pg.textContent=`جاري التجهيز ${i+1} / ${jobs.length} ...`;
             const blob=await makePdf(o.f,v);
-            let nm=pdfName(o.f,v).replace(/\.pdf$/,'');
+            let nm=pdfName(o.f,v,mode==='share'&&canShareFiles()).replace(/\.pdf$/,'');
             used[nm]=(used[nm]||0)+1;if(used[nm]>1)nm+=' ('+used[nm]+')';files.push(new File([blob],nm+'.pdf',{type:'application/pdf'}))}
         }
         let done=false;
         if(mode!=='dl'&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:'ريكوستات'});done=true}catch(e){if(e.name==='AbortError'){pg.textContent='';return}}}
         if(!done){for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,500))}}
-        for(const{r,o,v}of jobs){setLast(o.f,Math.max(last(o.f),r.serial));st.hist.unshift({id:o.f.id,v,ts:Date.now()})}
+        for(const{r,o,v}of jobs){useSerial(o.f,r.serial);setLast(o.f,Math.max(last(o.f),r.serial));st.hist.unshift({id:o.f.id,v,ts:Date.now()})}
         st.hist=st.hist.slice(0,300);st.bdraft='';save();toast('تم – '+jobs.length+' طلب');items.length=0;out.innerHTML='';$('#b_txt').value='';$('#b_cnt').textContent='';
       }catch(e){pg.textContent='حصل خطأ: '+e.message}
       finally{busy=false;btns.forEach(b=>b.disabled=false)}
