@@ -166,10 +166,33 @@ async function makePdf(f,v){
   const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.93));
   return pdfFromJpeg(new Uint8Array(await blob.arrayBuffer()),f.w,f.h,cv.width,cv.height);
 }
+const fnClean=t=>String(t==null?'':t).normalize('NFKC').replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\uFFFD]/g,'').replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim();
+const FLAR={1:'الأول',2:'الثاني',3:'الثالث',4:'الرابع',5:'الخامس',6:'السادس',7:'السابع',8:'الثامن',9:'التاسع',10:'العاشر'};
+function flAr(x){
+  x=fnClean(x);if(!x)return'';
+  const m=/^(\d+)\s*(ST|ND|RD|TH)$/i.exec(x);
+  if(m)return 'الدور '+(FLAR[+m[1]]||m[1]);
+  if(/^GROUND$/i.test(x))return 'الدور الأرضي';
+  if(/^BASEMENT$/i.test(x))return 'البدروم';
+  return /^الدور/.test(x)?x:'الدور '+x;
+}
+function pdfTypeAr(f,v){
+  if(f.id.endsWith('mepx'))return v.mark==='mech'?'ميكانيكا':(v.mark==='elec'?'كهرباء':f.type);
+  return f.type;
+}
+function pdfName(f,v){
+  let b=fnClean(v.desc||v.elem||'').replace(/^[.\s]+|[.\s]+$/g,'');
+  if(b.length>70){const c=b.slice(0,70),k=c.lastIndexOf(' ');b=(k>35?c.slice(0,k):c).replace(/[.\s+-]+$/,'')}
+  return b?b+'.pdf':pdfNameAlt(f,v);
+}
+function pdfNameAlt(f,v){
+  const bm=!v.bld&&/(?:^|[^A-Za-z0-9])([A-Za-z]\d{1,2})(?![A-Za-z0-9])/.exec(String(v.desc||'')+' '+String(v.elem||''));
+  const parts=[fnClean(v.serial),fnClean(pdfTypeAr(f,v)),fnClean(v.bld||(bm&&bm[1]&&bm[1].toUpperCase())),flAr(v.fl||v.loc)].filter(Boolean);
+  return parts.join(' - ')+'.pdf';
+}
 async function deliver(f,v,mode){
   const blob=await makePdf(f,v);
-  const base=(v.desc||v.elem||'').replace(/\s+/g,' ').trim().slice(0,90);
-  const name=(base||`${PROJ[f.proj]} - ${f.type} - ${v.serial}`).replace(/[\\/:*?"<>|]/g,'-')+'.pdf';
+  const name=pdfName(f,v);
   const file=new File([blob],name,{type:'application/pdf'});
   if(mode==='share'&&navigator.canShare&&navigator.canShare({files:[file]})){
     try{await navigator.share({files:[file],title:name});return true}catch(e){if(e.name==='AbortError')return false}
@@ -198,7 +221,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.1 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.2 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -609,11 +632,11 @@ function batchRows(items,opts,prefix){
         if(mode==='one'){
           const pages=[];
           for(let i=0;i<jobs.length;i++){pg.textContent=`جاري التجهيز ${i+1} / ${jobs.length} ...`;pages.push(await pageJpeg(jobs[i].o.f,jobs[i].v))}
-          files.push(new File([pdfFromPages(pages)],`ريكوستات ${PROJ[jobs[0].o.f.proj]} ${jobs[0].v.date}.pdf`,{type:'application/pdf'}));
+          files.push(new File([pdfFromPages(pages)],fnClean(`ريكوستات ${PROJ[jobs[0].o.f.proj]} ${jobs[0].v.date}`)+'.pdf',{type:'application/pdf'}));
         }else{
           for(let i=0;i<jobs.length;i++){const{o,v}=jobs[i];pg.textContent=`جاري التجهيز ${i+1} / ${jobs.length} ...`;
             const blob=await makePdf(o.f,v);
-            let nm=(v.desc||v.elem||`${PROJ[o.f.proj]} ${o.f.type} ${v.serial}`).replace(/\s+/g,' ').trim().slice(0,90).replace(/[\\/:*?"<>|]/g,'-');
+            let nm=pdfName(o.f,v).replace(/\.pdf$/,'');
             used[nm]=(used[nm]||0)+1;if(used[nm]>1)nm+=' ('+used[nm]+')';files.push(new File([blob],nm+'.pdf',{type:'application/pdf'}))}
         }
         let done=false;
