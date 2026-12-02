@@ -240,7 +240,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.5 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.6 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -985,11 +985,12 @@ async function pmPushAll(){
       let ok='';try{const rv=await fetch('https://api.github.com/repos/'+GH+'/contents/dir-det-'+p+'.enc',{headers:{Authorization:'Bearer '+st.tk,Accept:'application/vnd.github.raw+json'},cache:'no-store'});const dv=await pmDec(await rv.text(),st.dpw);ok=dv&&dv.p===p?' (اتأكدت إنه بيتفك بالباسورد الحالي)':' (تحذير: الملف مش مظبوط)'}catch(e){ok=' (تحذير: ماقدرتش أتأكد إنه بيتفك)'}
       res.push('تفاصيل '+PMP[p]+' لمدير المشروعات: اتنشرت'+ok)}catch(e){res.push('تفاصيل '+PMP[p]+': فشل '+(e.message||''))}
       try{
-        st.pub=st.pub||{};st.lts=st.lts||{};
-        if(st.pub[p]===pm.ts){res.push('لوج '+PMP[p]+' الكامل: منشور أصلاً (مفيش تغيير)')}
+        st.pub=st.pub||{};st.lts=st.lts||{};st.pubpw=st.pubpw||{};
+        const fp=await pmH8(st.dpw);
+        if(st.pub[p]===pm.ts&&st.pubpw[p]===fp){res.push('لوج '+PMP[p]+' الكامل: منشور أصلاً (مفيش تغيير)')}
         else{toast('بنشر لوج '+PMP[p]+' الكامل...');
           await pmPushRaw(st.tk,'data-'+p,st.dpw,{v:1,ts:pm.ts,p,file:pm.file,pm,xlsx:b64(new Uint8Array(buf))},'full log '+p);
-          st.pub[p]=pm.ts;st.lts[p]=pm.ts;save();
+          st.pub[p]=pm.ts;st.lts[p]=pm.ts;st.pubpw[p]=fp;save();
           res.push('لوج '+PMP[p]+' الكامل: اتنشر ('+Math.round(buf.byteLength/1024)+' ك.ب) – الأجهزة التانية هتسحبه بكلمة السر')}
       }catch(e){res.push('لوج '+PMP[p]+' الكامل: فشل '+(e.message||''))}
       await sleepP(1000);
@@ -1043,7 +1044,9 @@ async function logSyncPull(){
       await idb('readwrite',p,unb64(d.xlsx).buffer);
       if(d.pm)st.pm[p]=d.pm;
       st.lts[p]=d.ts||rts;R.pulled.push(PMP[p]||p);
-    }catch(e){errs.push((PMP[p]||p)+': '+(e.code==='undec'?'الملف مش بيتفك بالباسورد ده':'مش قادر أحمّل اللوج الكامل – اعمل نشر تاني من الكمبيوتر بالنسخة الجديدة'))}
+    }catch(e){
+      if(e.code==='undec'){R.err='اللوجات المنشورة متشفرة بباسورد أقدم من اللي على الجهاز ده. من الكمبيوتر اعمل «نشر» تاني (بعد التحديث لآخر نسخة)، أو ارفع ملفات اللوج من جديد وانشر.';if(R.pulled.length)save();return R}
+      errs.push((PMP[p]||p)+': مش قادر أحمّل اللوج الكامل – اعمل نشر تاني من الكمبيوتر بالنسخة الجديدة')}
   }
   if(R.pulled.length)save();
   if(errs.length)R.err=errs.join(' | ');
