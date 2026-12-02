@@ -766,6 +766,8 @@ async function pmPushRaw(tk,name,pw,payload,msg){
   }
   throw new Error(last);
 }
+const LATM={};
+const pmLatest=sh=>{const L=[];for(const s of sh){if(/MIR|تكسير|SURV/i.test(s.n))continue;const ni=s.cols.findIndex(c=>/^NU$/i.test(c)),di=s.cols.findIndex(c=>/^DESCRIPTION$/i.test(c)),ti=s.cols.findIndex(c=>/^(SENDING DATE|DATE OF CASTING|DATE)$/i.test(c));if(di<0||ti<0)continue;for(const r of s.rows){const d=r[1+ti];if(!d||!/^\d{4}-\d\d-\d\d/.test(d))continue;L.push({n:r[1+ni]||'',t:String(r[1+di]).slice(0,140),s:s.n,d:d.slice(0,10),k:r[0]})}}L.sort((a,b)=>b.d.localeCompare(a.d)||(parseFloat(b.n)||0)-(parseFloat(a.n)||0));return L.slice(0,3)};
 async function pmPushAll(){
   const res=[];
   if(!st.dpw)res.push('مدير المشروعات: مفيش باسورد (من الإعدادات)');
@@ -773,14 +775,14 @@ async function pmPushAll(){
     for(const p of Object.keys(PMP)){const pm=st.pm[p];if(!pm)continue;
       const buf=await idb('readonly',p).catch(()=>null);if(!buf){res.push('تفاصيل '+PMP[p]+': ارفع ملف اللوج تاني');continue}
       toast('بنشر تفاصيل '+PMP[p]+'...');
-      try{const sheets=await pmDetail(buf);await pmPushRaw(st.tk,'dir-det-'+p,st.dpw,{v:4,ts:Date.now(),p,file:pm.file,sheets},'details '+p);
+      try{const sheets=await pmDetail(buf);LATM[p]=pmLatest(sheets);await pmPushRaw(st.tk,'dir-det-'+p,st.dpw,{v:4,ts:Date.now(),p,file:pm.file,sheets},'details '+p);
       let ok='';try{const rv=await fetch('https://api.github.com/repos/'+GH+'/contents/dir-det-'+p+'.enc',{headers:{Authorization:'Bearer '+st.tk,Accept:'application/vnd.github.raw+json'},cache:'no-store'});const dv=await pmDec(await rv.text(),st.dpw);ok=dv&&dv.p===p?' (اتأكدت إنه بيتفك بالباسورد الحالي)':' (تحذير: الملف مش مظبوط)'}catch(e){ok=' (تحذير: ماقدرتش أتأكد إنه بيتفك)'}
       res.push('تفاصيل '+PMP[p]+' لمدير المشروعات: اتنشرت'+ok)}catch(e){res.push('تفاصيل '+PMP[p]+': فشل '+(e.message||''))}
       await sleepP(1000);
     }
 
     const pj={};for(const p of Object.keys(PMP)){const m=st.pm[p];if(!m)continue;
-      pj[p]={file:m.file,ts:m.ts,sheets:m.sheets.map(x=>({n:x.n,d:Object.values(x.d).reduce((a,b)=>a+b,0),p:x.p.length}))}}
+      pj[p]={file:m.file,ts:m.ts,latest:LATM[p]||[],sheets:m.sheets.map(x=>({n:x.n,d:Object.values(x.d).reduce((a,b)=>a+b,0),p:x.p.length}))}}
     try{await pmPushRaw(st.tk,'dir-status',st.dpw,{v:3,ts:Date.now(),pj},'status');res.push('مدير المشروعات: اتنشر ('+Object.keys(pj).length+' مشروع)');
       try{const rv=await fetch('https://api.github.com/repos/'+GH+'/contents/dir-status.enc',{headers:{Authorization:'Bearer '+st.tk,Accept:'application/vnd.github.raw+json'},cache:'no-store'});
         const dv=await pmDec(await rv.text(),st.dpw);res.push(dv&&dv.pj?'اتأكدت: مدير المشروعات يدخل بالباسورد الحالي':'تحذير: ملف الحالة مش مظبوط')}catch(e){res.push('تحذير: ماقدرتش أتأكد إن مدير المشروعات يقدر يدخل بالباسورد الحالي')}}catch(e){res.push('مدير المشروعات: فشل '+(e.message||''))}
@@ -915,7 +917,7 @@ function pmDir(){
     for(const p of Object.keys(PMP)){const m=d.pj[p];
       if(!m){h+=`<div class="card pmtop">${lg(PML[p])}<div><b>${PMP[p]}</b><br><small class="wa">لسه مفيش لوج منشور</small></div></div>`;continue}
       let D=0,W=0;for(const x of m.sheets){D+=x.d;W+=x.p}
-      h+=`<div class="card pmproj" data-p="${p}" style="cursor:pointer"><div class="pmtop" style="padding:0;margin:0">${lg(PML[p])}<div><b>${PMP[p]}</b><br><small>${esc(m.file)}<br>اترفع: ${pmDate(m.ts)}</small><br><small>✅ ${D} · <span class="wa">⏳ ${W}</span> ›</small></div></div></div>`;
+      h+=`<div class="card pmproj" data-p="${p}" style="cursor:pointer"><div class="pmtop" style="padding:0;margin:0">${lg(PML[p])}<div><b>${PMP[p]}</b><br><small>${esc(m.file)}<br>اترفع: ${pmDate(m.ts)}</small><br><small>✅ ${D} · <span class="wa">⏳ ${W}</span> ›</small>${(m.latest&&m.latest.length)?'<br><small><b>آخر حاجة اتعملت:</b></small>'+m.latest.map(x=>'<br><small>'+esc(x.d)+' · '+esc(x.s)+' #'+esc(x.n)+': '+esc(x.t)+'</small>').join(''):''}</div></div></div>`;
     }
     h+=`<div class="actions"><button class="secondary" id="mre">تحديث</button><button class="secondary" id="mout">خروج</button></div>`;
     app.innerHTML=h;
