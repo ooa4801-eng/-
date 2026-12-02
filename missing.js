@@ -197,6 +197,7 @@ function setupScreen(){
 async function missingReport(p,flt){
  flt=flt||{b:'',f:'',g:''};
  app.innerHTML='<div class="card">بجهّز التقرير...</div>';
+ try{const L=await logSyncPull();if(L.length)toast('اتحدّث لوج: '+L.join('، '))}catch(e){}
  const cfg=MQ.cfg(),logs=await MQ.load(p);
  if(!logs){app.innerHTML=`<div class="card">مفيش لوج متخزن لـ ${MQ.NAMES[p]}. ارفع ملف اللوج من لوحة المدير الأول.</div>`;return}
  const all=MQ.run(p,logs.rows,cfg),done=MQ.done();
@@ -230,6 +231,7 @@ function draftList(L,p){
 }
 async function globalSearch(){
  app.innerHTML='<div class="card"><input id="gq" placeholder="اكتب جزء من الوصف أو رقم الشقة أو الدور..." style="width:100%"></div><div id="gr"></div>';
+ try{const L=await logSyncPull();if(L.length)toast('اتحدّث لوج: '+L.join('، '))}catch(e){}
  const data={};for(const p of MQ.PROJ){const l=await MQ.load(p);if(l)data[p]=l.rows.map(r=>({p,r,t:dnorm([r.raw,r.loc,r.fl,r.act].join(' '))}))}
  const run=()=>{const q=dtoks($('#gq').value).concat(dnorm($('#gq').value).split(' ').filter(x=>/^\d+$/.test(x)));const qs=[...new Set(dnorm($('#gq').value).split(' ').filter(Boolean))];
   if(!qs.length){$('#gr').innerHTML='';return}

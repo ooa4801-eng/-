@@ -240,7 +240,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.3 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.4 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -984,6 +984,14 @@ async function pmPushAll(){
       try{const sheets=await pmDetail(buf);LATM[p]=pmLatest(sheets);await pmPushRaw(st.tk,'dir-det-'+p,st.dpw,{v:4,ts:Date.now(),p,file:pm.file,sheets},'details '+p);
       let ok='';try{const rv=await fetch('https://api.github.com/repos/'+GH+'/contents/dir-det-'+p+'.enc',{headers:{Authorization:'Bearer '+st.tk,Accept:'application/vnd.github.raw+json'},cache:'no-store'});const dv=await pmDec(await rv.text(),st.dpw);ok=dv&&dv.p===p?' (اتأكدت إنه بيتفك بالباسورد الحالي)':' (تحذير: الملف مش مظبوط)'}catch(e){ok=' (تحذير: ماقدرتش أتأكد إنه بيتفك)'}
       res.push('تفاصيل '+PMP[p]+' لمدير المشروعات: اتنشرت'+ok)}catch(e){res.push('تفاصيل '+PMP[p]+': فشل '+(e.message||''))}
+      try{
+        st.pub=st.pub||{};st.lts=st.lts||{};
+        if(st.pub[p]===pm.ts){res.push('لوج '+PMP[p]+' الكامل: منشور أصلاً (مفيش تغيير)')}
+        else{toast('بنشر لوج '+PMP[p]+' الكامل...');
+          await pmPushRaw(st.tk,'data-'+p,st.dpw,{v:1,ts:pm.ts,p,file:pm.file,pm,xlsx:b64(new Uint8Array(buf))},'full log '+p);
+          st.pub[p]=pm.ts;st.lts[p]=pm.ts;save();
+          res.push('لوج '+PMP[p]+' الكامل: اتنشر ('+Math.round(buf.byteLength/1024)+' ك.ب) – الأجهزة التانية هتسحبه بكلمة السر')}
+      }catch(e){res.push('لوج '+PMP[p]+' الكامل: فشل '+(e.message||''))}
       await sleepP(1000);
     }
 
@@ -1009,6 +1017,26 @@ async function pmFetchProj(p,pw,pre){
   let d;try{d=await pmDec(t,pw)}catch(e){throw new Error('الباسورد غلط')}
   if(d.p!==p)throw new Error('الملف مش بتاع المشروع ده');
   return d;
+}
+/* سحب اللوجات الكاملة المنشورة (لأي جهاز عليه كلمة سر المدير) */
+async function logSyncPull(){
+  if(MGR||MGRP||!st.dpw)return[];
+  const out=[];
+  let st0;try{st0=await pmGetDec('dir-status.enc',st.dpw,'')}catch(e){return out}
+  if(!st0||!st0.pj)return out;
+  st.lts=st.lts||{};
+  for(const p of Object.keys(st0.pj)){
+    const rts=st0.pj[p].ts||0;if(!(rts>(st.lts[p]||0)))continue;
+    try{
+      const d=await pmGetDec('data-'+p+'.enc',st.dpw,'');
+      if(!d||d.p!==p||!d.xlsx)continue;
+      await idb('readwrite',p,unb64(d.xlsx).buffer);
+      if(d.pm)st.pm[p]=d.pm;
+      st.lts[p]=d.ts||rts;out.push(PMP[p]||p);
+    }catch(e){}
+  }
+  if(out.length)save();
+  return out;
 }
 function pmMgr(){
   const P=MGRP;
@@ -1312,6 +1340,7 @@ function syncCard(){
 }
 window.__syncReady=true;
 if(syncOn())syncNow(false);
+if(!MGR&&!MGRP&&st.dpw)logSyncPull().then(L=>{if(L.length)toast('اتحدّث لوج: '+L.join('، '))}).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&syncOn())syncNow(false,20000)});
 window.addEventListener('online',()=>{if(syncOn())syncNow(false)});
 
