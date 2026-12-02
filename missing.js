@@ -197,9 +197,9 @@ function setupScreen(){
 async function missingReport(p,flt){
  flt=flt||{b:'',f:'',g:''};
  app.innerHTML='<div class="card">بجهّز التقرير...</div>';
- try{const L=await logSyncPull();if(L.length)toast('اتحدّث لوج: '+L.join('، '))}catch(e){}
+ let syncE='';try{const r=await logSyncPull();if(r.pulled.length)toast('اتحدّث لوج: '+r.pulled.join('، '));syncE=r.err||''}catch(e){}
  const cfg=MQ.cfg(),logs=await MQ.load(p);
- if(!logs){app.innerHTML=`<div class="card">مفيش لوج متخزن لـ ${MQ.NAMES[p]}. ارفع ملف اللوج من لوحة المدير الأول.</div>`;return}
+ if(!logs){app.innerHTML=`<div class="card">مفيش لوج متخزن لـ ${MQ.NAMES[p]} على الجهاز ده.${syncE?'<br><br>'+esc(syncE):'<br>اعمل «نشر» من الكمبيوتر بالنسخة الجديدة وهينزل هنا لوحده.'}</div>`;return}
  const all=MQ.run(p,logs.rows,cfg),done=MQ.done();
  const items=all.filter(o=>(!flt.b||o.b===flt.b)&&(!flt.f||o.f===flt.f)&&(!flt.g||o.grp===flt.g));
  const bl=[...new Set(all.map(o=>o.b))].sort(),fl=[...new Set(all.map(o=>o.f))].sort((a,b)=>MQ.fidx(a)-MQ.fidx(b));
@@ -231,8 +231,9 @@ function draftList(L,p){
 }
 async function globalSearch(){
  app.innerHTML='<div class="card"><input id="gq" placeholder="اكتب جزء من الوصف أو رقم الشقة أو الدور..." style="width:100%"></div><div id="gr"></div>';
- try{const L=await logSyncPull();if(L.length)toast('اتحدّث لوج: '+L.join('، '))}catch(e){}
+ let syncE='';try{const r=await logSyncPull();if(r.pulled.length)toast('اتحدّث لوج: '+r.pulled.join('، '));syncE=r.err||''}catch(e){}
  const data={};for(const p of MQ.PROJ){const l=await MQ.load(p);if(l)data[p]=l.rows.map(r=>({p,r,t:dnorm([r.raw,r.loc,r.fl,r.act].join(' '))}))}
+ if(!Object.keys(data).length)$('#gr').innerHTML='<div class="card wa">مفيش لوجات على الجهاز ده. '+(syncE?esc(syncE):'اعمل «نشر» من الكمبيوتر بالنسخة الجديدة واللوجات هتنزل هنا لوحدها.')+'</div>';
  const run=()=>{const q=dtoks($('#gq').value).concat(dnorm($('#gq').value).split(' ').filter(x=>/^\d+$/.test(x)));const qs=[...new Set(dnorm($('#gq').value).split(' ').filter(Boolean))];
   if(!qs.length){$('#gr').innerHTML='';return}
   const res=[];for(const p in data)for(const x of data[p])if(qs.every(w=>x.t.includes(w)))res.push(x);

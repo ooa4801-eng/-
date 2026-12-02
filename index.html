@@ -240,7 +240,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.4 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.5 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -1020,23 +1020,34 @@ async function pmFetchProj(p,pw,pre){
 }
 /* سحب اللوجات الكاملة المنشورة (لأي جهاز عليه كلمة سر المدير) */
 async function logSyncPull(){
-  if(MGR||MGRP||!st.dpw)return[];
-  const out=[];
-  let st0;try{st0=await pmGetDec('dir-status.enc',st.dpw,'')}catch(e){return out}
-  if(!st0||!st0.pj)return out;
+  const R={pulled:[],err:''};
+  if(MGR||MGRP)return R;
+  const cands=[];[st.dpw,st.mp,st.spw].forEach(x=>{if(x&&!cands.includes(x))cands.push(x)});
+  if(!cands.length){R.err='باسورد مدير المشروعات مش متسجل على الجهاز ده. افتح لوحة المدير > إعدادات واكتبه في خانة «مدير المشروعات» واضغط حفظ.';return R}
+  let st0=null,pwOk='',netErr='';
+  for(const pw of cands){
+    try{st0=await pmGetDec('dir-status.enc',pw,'');if(st0&&st0.pj){pwOk=pw;break}}catch(e){if(e.code!=='undec')netErr=e.message||''}
+  }
+  if(!pwOk){
+    R.err=netErr?('مقدرتش أوصل للنشر: '+netErr):'باسورد المدير اللي على الجهاز ده مش هو اللي اتنشر بيه من الكمبيوتر. اكتب الباسورد الصح في لوحة المدير > إعدادات، ولو مش فاكره غيّره من الكمبيوتر واعمل نشر من جديد.';
+    return R;
+  }
+  if(st.dpw!==pwOk){st.dpw=pwOk;save()}
   st.lts=st.lts||{};
+  const errs=[];
   for(const p of Object.keys(st0.pj)){
     const rts=st0.pj[p].ts||0;if(!(rts>(st.lts[p]||0)))continue;
     try{
-      const d=await pmGetDec('data-'+p+'.enc',st.dpw,'');
+      const d=await pmGetDec('data-'+p+'.enc',pwOk,'');
       if(!d||d.p!==p||!d.xlsx)continue;
       await idb('readwrite',p,unb64(d.xlsx).buffer);
       if(d.pm)st.pm[p]=d.pm;
-      st.lts[p]=d.ts||rts;out.push(PMP[p]||p);
-    }catch(e){}
+      st.lts[p]=d.ts||rts;R.pulled.push(PMP[p]||p);
+    }catch(e){errs.push((PMP[p]||p)+': '+(e.code==='undec'?'الملف مش بيتفك بالباسورد ده':'مش قادر أحمّل اللوج الكامل – اعمل نشر تاني من الكمبيوتر بالنسخة الجديدة'))}
   }
-  if(out.length)save();
-  return out;
+  if(R.pulled.length)save();
+  if(errs.length)R.err=errs.join(' | ');
+  return R;
 }
 function pmMgr(){
   const P=MGRP;
@@ -1340,7 +1351,7 @@ function syncCard(){
 }
 window.__syncReady=true;
 if(syncOn())syncNow(false);
-if(!MGR&&!MGRP&&st.dpw)logSyncPull().then(L=>{if(L.length)toast('اتحدّث لوج: '+L.join('، '))}).catch(()=>{});
+if(!MGR&&!MGRP)logSyncPull().then(r=>{if(r.pulled.length)toast('اتحدّث لوج: '+r.pulled.join('، '));if(r.err)toast(r.err)}).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&syncOn())syncNow(false,20000)});
 window.addEventListener('online',()=>{if(syncOn())syncNow(false)});
 
