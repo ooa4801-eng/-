@@ -2,8 +2,9 @@
 const MQ={
 FN:{'الجراج':'الجراج','GR':'الأرضي','1ST':'الأول','2ND':'الثاني','3RD':'الثالث','4TH':'الرابع','5TH':'الخامس','6TH':'السادس','7TH':'السابع','8TH':'الثامن','9TH':'التاسع','10TH':'العاشر','11TH':'الحادي عشر','12TH':'الثاني عشر','13TH':'الثالث عشر','PODIUM':'البوديوم','البدروم':'البدروم','الخدمات':'الخدمات','الميزانين':'الميزانين'},
 ord:i=>i+({1:'ST',2:'ND',3:'RD'}[i]||'TH'),
-NAMES:{s22:'صواري – قطعة 22',jac:'جكرندا',s1718:'صواري – قطعة 17 و 18',m37:'مروج – قطعة 37'},
-PROJ:['s22','jac','s1718','m37']
+NAMES:{s22:'صواري – قطعة 22',jac:'جكرندا',s1718:'صواري – قطعة 17 و 18',m37:'مروج – قطعة 37',s35:'صواري – قطعة 35 (النادي)',m40:'مروج – قطعة 40 (النادي)'},
+PROJ:['s22','jac','s1718','m37','s35','m40'],
+CLUBS:{s35:1,m40:1},NODRAFT:{m37:1,s35:1,m40:1}
 };
 MQ.ALLF=['PODIUM','الجراج','البدروم','الميزانين','GR',...Array.from({length:13},(_,i)=>MQ.ord(i+1)),'الخدمات'];
 MQ.fidx=f=>{const i=MQ.ALLF.indexOf(f);return i<0?99:i};
@@ -12,8 +13,12 @@ MQ.DEF=()=>{const o=MQ.ord,R=(a,b)=>Array.from({length:b-a+1},(_,i)=>o(a+i));
  s22:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,12)],res:['GR',...R(1,12)],n:{Z1:4,Z2:4,Z3:4,Z4:4,Z5:4,Z6:4,'بدون زون':0},bn:{'بدون زون':'من غير زون (NO ZONE)',Z1:'زون 1 (E, D)',Z2:'زون 2 (F)',Z3:'زون 3 (G, H)',Z4:'زون 4 (I)',Z5:'زون 5 (A, B)',Z6:'زون 6 (C)'}},
  jac:{floors:['البدروم','الجراج','GR','الخدمات',...R(1,13)],res:['GR',...R(1,13)],n:{'عمارة A':3,'عمارة B':4,'عمارة C':4,'عمارة D':6,'عمارة E':4,'عمارة F':4,'عمارة G':3,'عمارة H':4,'عمارة I':4,'المول جزء 1':0,'المول جزء 2':0,'المول جزء 3':0,'المول جزء 4':0},bn:{}},
  s1718:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,11)],res:['GR',...R(1,11)],n:{B17:6,B18:6},bn:{B17:'عمارة 17',B18:'عمارة 18'}},
- m37:{floors:['البدروم','GR','الميزانين','الخدمات',...R(2,13)],res:R(2,13),n:{'':7},bn:{'':'مروج 37'}}}};
-MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}catch(e){}const d=MQ.DEF();for(const p in d)if(!s[p])s[p]=d[p];else{for(const k in d[p])if(s[p][k]==null)s[p][k]=d[p][k]}return s};
+ m37:{floors:['البدروم','GR','الميزانين','الخدمات',...R(2,13)],res:R(2,13),n:{'':7},bn:{'':'مروج 37'}},
+ s35:{floors:[],res:[],n:{},bn:{}},
+ m40:{floors:[],res:[],n:{},bn:{}}}};
+MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}catch(e){}const d=MQ.DEF();for(const p in d)if(!s[p])s[p]=d[p];else{for(const k in d[p])if(s[p][k]==null)s[p][k]=d[p][k]}
+ if(!Array.isArray(s.extra))s.extra=[{id:'ceramic',name:'سيراميك',after:'سيلر',grp:'معماري',on:{}}];
+ return s};
 MQ.NOWET={s22:['PODIUM','البدروم'],s1718:['PODIUM','البدروم'],m37:['البدروم','GR','الميزانين'],jac:['البدروم','الجراج']};
 MQ.WET=['تغذية','عزل وجه 1','عزل وجه 2','اختبار العزل','صرف'];
 MQ.dig=t=>t.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
@@ -92,6 +97,12 @@ MQ.prep=(p,rows)=>{const res=[];
  }
  return res};
 MQ.run=(p,rows,cfg)=>{
+ if(MQ.CLUBS[p]){
+  const out=[],have=MQ.ITEMS.map(x=>rows.filter(x[3]));
+  MQ.ITEMS.forEach((it,i)=>{if(have[i].length)return;
+   const later=MQ.DESC[i].filter(j=>have[j].length).map(j=>MQ.LAB[j]);
+   if(later.length)out.push({p,b:'',f:'',lab:it[0],kind:'club',miss:null,grp:it[2],due:'',text:`مفيش ريكوست ${it[0]} في ${MQ.NAMES[p]} مع إن ${later.join(' و')} اتعمل.`})});
+  return out}
  const ST=cfg[p],fl=new Set(ST.floors),rs=new Set(ST.res),units={};
  for(const r of MQ.prep(p,rows)){if(!fl.has(r.f))continue;const k=r.b+'|'+r.f;(units[k]=units[k]||{b:r.b,f:r.f,rows:[]}).rows.push(r)}
  const out=[];
@@ -110,6 +121,17 @@ MQ.run=(p,rows,cfg)=>{
    if(have[i].length&&unn[i])return;
    const miss=all.filter(a=>!cov[i].has(a)&&dueA(a));
    if(miss.length){let d='';miss.forEach(a=>{const x=dueDate(i,a);if(x&&(!d||x<d))d=x});out.push({p,b:u.b,f:u.f,lab,kind:'apts',miss,grp:it[2],due:d})}
+  });
+  (cfg.extra||[]).forEach(x=>{if(!x.name)return;const on=x.on&&x.on[p];if(!on||!on.includes(u.b))return;
+   const nm=MQ.NORM(x.name);if(!nm)return;const m=u.rows.filter(r=>r.s.includes(nm));
+   const cov=new Set;let un=false;for(const r of m){const a=MQ.apts(r.s);if(a.size)a.forEach(y=>cov.add(y));else un=true}
+   const aj=MQ.LAB.indexOf(x.after);
+   const xdue=a=>aj<0?true:started(aj,a);
+   const grp=x.grp||'معماري';
+   if(all.length){if(m.length&&un)return;
+    const miss=all.filter(a=>!cov.has(a)&&xdue(a));
+    if(miss.length){let d='';if(aj>=0)miss.forEach(a=>{const dd=dueDate(aj,a);if(dd&&(!d||dd<d))d=dd});out.push({p,b:u.b,f:u.f,lab:x.name,kind:'apts',miss,grp,due:d})}}
+   else if(!m.length&&xdue(null)){const d=aj>=0?dueDate(aj,null):'';out.push({p,b:u.b,f:u.f,lab:x.name,kind:'apts',miss:null,grp,due:d})}
   })}
  out.forEach(o=>o.text=MQ.sent(o,cfg));
  return out};
@@ -125,7 +147,7 @@ MQ.sent=(o,cfg)=>{
 /* ===== تحضير الطلب (مسودة للمراجعة، مش بتتحفظ لوحدها) ===== */
 MQ.WORD={'نجارة الأعمدة':'تسليم اعمال نجارة اعمدة','حدادة الأعمدة':'تسليم اعمال حدادة اعمدة','إذن صب الأعمدة':'اذن صب اعمدة','نجارة السقف':'تسليم اعمال نجارة سقف','حدادة السقف':'تسليم اعمال حدادة سقف','كهرباء السقف':'تسليم اعمال كهرباء سقف','إذن صب السقف':'اذن صب سقف','قد المباني':'تسليم اعمال قد مباني','رفع المباني':'تسليم اعمال رفع مباني','عزل وجه 1':'تسليم اعمال عزل وجه اول','عزل وجه 2':'تسليم اعمال عزل وجه ثاني','اختبار العزل':'تسليم اعمال اختبار عزل','طرطشة وفايبر':'تسليم اعمال طرطشة وفايبر','بؤج وأوتار':'تسليم اعمال بؤج واوتار','علب ومواسير وشدادات':'تسليم اعمال تاسيس علب ومواسير وشدادات كهرباء','صرف التكييف':'تسليم اعمال تاسيس صرف التكييف','ملو المحارة':'تسليم اعمال ملو محارة','معجون':'تسليم اعمال معجون','سيلر':'تسليم اعمال سيلر','صرف':'تسليم اعمال تاسيس صرف','تغذية':'تسليم اعمال تاسيس تغذية'};
 MQ.formFor=(p,o)=>{
- if(p==='m37')return null;
+ if(MQ.NODRAFT[p])return null;
  const pour=/^إذن صب/.test(o.lab);
  if(pour)return{id:p+'-pour'};
  const g=o.grp;
@@ -169,14 +191,16 @@ MQ.setDone=(k,v)=>{const d=MQ.done();if(v)d[k]=1;else delete d[k];localStorage.s
 function missingHome(){
  let h='<div class="crumb">الناقص والبحث</div><div class="grid" id="g"></div>';app.innerHTML=h;
  const add=(t,s,fn,c)=>{const b=document.createElement('button');b.className='card btn-card';if(c)b.style.borderColor=c;b.innerHTML=`<span><b>${t}</b><br><small>${s}</small></span>`;b.onclick=fn;$('#g').appendChild(b)};
- for(const p of MQ.PROJ)add('الناقص: '+MQ.NAMES[p],p==='m37'?'تقرير بس (مفيش نماذج)':'تقرير + تحضير الطلبات',()=>go(()=>missingReport(p),'الناقص – '+MQ.NAMES[p]));
+ for(const p of MQ.PROJ)add('الناقص: '+MQ.NAMES[p],MQ.NODRAFT[p]?'تقرير بس (مفيش نماذج)':'تقرير + تحضير الطلبات',()=>go(()=>missingReport(p),'الناقص – '+MQ.NAMES[p]));
  add('بحث في كل المشاريع','دور على أي كلمة في كل اللوجات',()=>go(globalSearch,'بحث'),'#1d7a4b');
+ add('الطلبات المعلقة','كل الريكوستات اللي حالتها معلّق في كل المشاريع · اختار واطبع PDF واحد',()=>go(pendingScreen,'الطلبات المعلقة'),'#b45309');
  add('إعداد الهيكل','الأدوار والشقق وترتيب البنود',()=>go(setupScreen,'إعداد الهيكل'),'#6b7280');
 }
 function setupScreen(){
  const cfg=MQ.cfg();let h='';
  h+=`<div class="card"><b>ترتيب البنود (السلسلة)</b><div style="font-size:13px;line-height:1.9;margin-top:6px">نجارة / حدادة / إذن صب أعمدة ← السقف ← قد المباني ← رفع المباني ← طرطشة وفايبر ← بؤج وأوتار ← (علب ومواسير وشدادات + صرف التكييف) ← ملو المحارة ← معجون ← سيلر<br><b>سلسلة المياه:</b> تغذية ← عزل وجه 1 ← عزل وجه 2 ← اختبار العزل ← صرف (مستقلة عن المحارة، ومش بتتطلب في البدروم والجراج).<br>أي بند بيتحسب ناقص بس لو فيه خطوة بعده في نفس السلسلة اتطلبت.</div></div>`;
  for(const p of MQ.PROJ){const s=cfg[p];
+  if(MQ.CLUBS[p]){h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><div style="font-size:13px;line-height:1.8;margin-top:4px">نادي: مفيش أماكن معرّفة. التقرير بيتابع اللوج كله بنفس ترتيب البنود، وبيطلع أي بند معروف اتنسى وفي بنود بعده اتعملت. أي ريكوست لشغل مش من البنود المعروفة (طرق، أسفلت، نجيل، تنسيق حدائق...) بيتجاهل تماماً.</div></div>`;continue}
   h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><label>المباني / الزونات وعدد الشقق في الدور (0 = من غير شقق)</label>`;
   for(const b in s.n)h+=`<div class="row" style="align-items:center"><div>${esc(MQ.bname(p,b,cfg)||b)}</div><div><input type="number" inputmode="numeric" data-b="${esc(b)}" value="${s.n[b]}"></div></div>`;
   h+=`<label>الأدوار الموجودة (اضغط للإيقاف والتشغيل)</label><div class="chips fl">`;
@@ -184,10 +208,29 @@ function setupScreen(){
   h+=`</div><label>الأدوار السكنية (فيها شقق)</label><div class="chips rs">`;
   MQ.ALLF.forEach(f=>{if(!s.floors.includes(f)||['PODIUM','الجراج','البدروم','الخدمات','الميزانين'].includes(f))return;const on=s.res.includes(f);h+=`<button type="button" class="chip" data-r="${f}" style="${on?'background:#dcfce7;border-color:#1d7a4b':'opacity:.5'}">${MQ.FN[f]}</button>`});
   h+='</div></div>';}
+ h+='<div class="card"><b>بنود إضافية (بتضيفها بنفسك)</b><div style="font-size:13px;line-height:1.8;margin-top:4px">اضغط «أضف بند» واكتب اسمه زي ما بيتكتب في اللوج (مثال: سيراميك)، اختار التخصص و«مطلوب بعد» أنهي بند، وعلّم على المباني/الزونات اللي البند ده بيشتغل فيها. التقرير هيطلعلك الشقق اللي البند اللي قبله اتعمل ومفيش لهاش ريكوست للبند ده. مفيش حد لعدد البنود.</div><div id="xl">';
+ cfg.extra.forEach(x=>{h+=`<div class="card" data-x="${esc(x.id)}" style="background:var(--bg)"><div class="row" style="flex-wrap:wrap;gap:6px"><input data-xn value="${esc(x.name)}" placeholder="اسم البند (مثال: سيراميك)" style="flex:1;min-width:140px"><select data-xg>${['إنشائي','معماري','كهرباء','ميكانيكا'].map(g=>`<option ${g===x.grp?'selected':''}>${g}</option>`).join('')}</select><select data-xa><option value="">مطلوب بعد...</option>${MQ.LAB.map(l=>`<option ${l===x.after?'selected':''}>${l}</option>`).join('')}</select></div>`;
+  for(const p of MQ.PROJ){const bs=Object.keys(cfg[p].n);h+=`<div style="margin-top:4px"><small>${MQ.NAMES[p]}</small><div class="chips">`;
+   bs.forEach(b=>{const on=x.on&&x.on[p]&&x.on[p].includes(b);h+=`<button type="button" class="chip" data-xb="${p}|${esc(b)}" style="${on?'background:#fef3c7;border-color:#b45309':'opacity:.5'}">${esc(MQ.bname(p,b,cfg)||b)}</button>`});
+   h+='</div></div>'}
+  h+='<div style="margin-top:6px"><button type="button" class="chip" data-xdel style="color:#b91c1c">مسح البند ده</button></div></div>'});
+ h+='</div><button type="button" class="secondary full" id="addx">+ أضف بند</button></div>';
  h+='<div class="actions"><button class="primary full" id="sv">حفظ</button><button class="secondary" id="rs">رجوع للقيم الافتراضية</button></div>';
  app.innerHTML=h;
  const read=()=>{const c=MQ.cfg();document.querySelectorAll('[data-p]').forEach(d=>{const p=d.dataset.p;d.querySelectorAll('input[data-b]').forEach(i=>c[p].n[i.dataset.b]=Math.max(0,+i.value||0))});return c};
- app.onclick=e=>{const t=e.target.closest('button.chip');if(!t)return;const p=t.closest('[data-p]').dataset.p;const c=read();
+ const xitem=(el,c)=>{const d=el.closest('[data-x]');return d?c.extra.find(z=>String(z.id)===d.dataset.x):null};
+ app.onchange=e=>{const t=e.target;if(!t.dataset)return;const c=read();const x=xitem(t,c);if(!x)return;
+  if(t.dataset.xn!=null)x.name=t.value.trim();else if(t.dataset.xg!=null)x.grp=t.value;else if(t.dataset.xa!=null)x.after=t.value;else return;
+  localStorage.setItem('rq_struct',JSON.stringify(c))};
+ app.onclick=e=>{const ax=e.target.closest('#addx');
+  if(ax){const c=read();c.extra.push({id:'x'+Date.now(),name:'',after:'سيلر',grp:'معماري',on:{}});localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
+  const del=e.target.closest('[data-xdel]');
+  if(del){const c=read();const d=del.closest('[data-x]');c.extra=c.extra.filter(z=>String(z.id)!==d.dataset.x);localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
+  const t=e.target.closest('button.chip');if(!t)return;
+  if(t.dataset.xb){const c=read();const x=xitem(t,c);if(!x)return;const[p,b]=t.dataset.xb.split('|');x.on=x.on||{};x.on[p]=x.on[p]||[];const i=x.on[p].indexOf(b);if(i>=0)x.on[p].splice(i,1);else x.on[p].push(b);
+   localStorage.setItem('rq_struct',JSON.stringify(c));
+   const on=i<0;t.style.background=on?'#fef3c7':'';t.style.borderColor=on?'#b45309':'';t.style.opacity=on?'':'.5';return}
+  const p=t.closest('[data-p]').dataset.p;const c=read();
   if(t.dataset.f){const s=c[p].floors,i=s.indexOf(t.dataset.f);if(i>=0){s.splice(i,1);c[p].res=c[p].res.filter(x=>x!==t.dataset.f)}else s.push(t.dataset.f)}
   else if(t.dataset.r){const s=c[p].res,i=s.indexOf(t.dataset.r);if(i>=0)s.splice(i,1);else s.push(t.dataset.r)}
   localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen()};
@@ -205,13 +248,13 @@ async function missingReport(p,flt){
  const bl=[...new Set(all.map(o=>o.b))].sort(),fl=[...new Set(all.map(o=>o.f))].sort((a,b)=>MQ.fidx(a)-MQ.fidx(b));
  const sel=(id,l,opts,v)=>`<select id="${id}"><option value="">${l}</option>${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
  let h=`<div class="card"><b>${MQ.NAMES[p]}</b> · فيه ${items.length} ناقص${items.length!==all.length?' (من '+all.length+')':''}<br><small>اللوج: ${logs.rows.length} طلب. الطلبات الملغية بتتحسب موجودة.</small><div class="row" style="margin-top:6px">${bl.length>1||(bl[0]!=='')?sel('fb','كل المباني',bl.map(b=>[b,MQ.bname(p,b,cfg)||b]),flt.b):''}${sel('ff','كل الأدوار',fl.map(f=>[f,MQ.FN[f]||f]),flt.f)}${sel('fg','كل التخصصات',['إنشائي','معماري','كهرباء','ميكانيكا'].map(x=>[x,x]),flt.g)}</div></div>`;
- if(items.length)h+=`<div class="actions">${p!=='m37'?`<button class="primary full" id="dall">جهّز كل الناقص للمراجعة (${items.filter(o=>!done[[o.p,o.lab,o.b,o.f,(o.miss||[]).join(',')].join('|')]).length})</button>`:''}</div><div class="actions" style="flex-wrap:wrap"><b style="width:100%">تصدير PDF (ملف منفصل لكل تخصص)</b>${['إنشائي','معماري','كهرباء','ميكانيكا'].filter(g=>all.some(o=>o.grp===g&&(!flt.b||o.b===flt.b)&&(!flt.f||o.f===flt.f))).map(g=>`<button class="secondary" data-pdf="${g}">${g}</button>`).join('')}<button class="primary" data-pdf="*">كل التخصصات (4 ملفات منفصلة)</button></div>`;
+ if(items.length)h+=`<div class="actions">${!MQ.NODRAFT[p]?`<button class="primary full" id="dall">جهّز كل الناقص للمراجعة (${items.filter(o=>!done[[o.p,o.lab,o.b,o.f,(o.miss||[]).join(',')].join('|')]).length})</button>`:''}</div><div class="actions" style="flex-wrap:wrap"><b style="width:100%">تصدير PDF (ملف منفصل لكل تخصص)</b>${['إنشائي','معماري','كهرباء','ميكانيكا'].filter(g=>all.some(o=>o.grp===g&&(!flt.b||o.b===flt.b)&&(!flt.f||o.f===flt.f))).map(g=>`<button class="secondary" data-pdf="${g}">${g}</button>`).join('')}<button class="primary" data-pdf="*">كل التخصصات (4 ملفات منفصلة)</button></div>`;
  const by={};items.forEach(o=>{const b=MQ.bname(p,o.b,cfg)||MQ.NAMES[p];((by[b]=by[b]||{})[o.grp]=by[b][o.grp]||[]).push(o)});
  for(const b of Object.keys(by).sort()){h+=`<div class="card"><b style="font-size:17px">${esc(b)}</b>`;
   for(const g of['إنشائي','معماري','كهرباء','ميكانيكا']){const L=by[b][g];if(!L)continue;L.sort((a,c)=>MQ.fidx(a.f)-MQ.fidx(c.f));
    h+=`<div style="margin-top:8px;background:var(--bg);padding:3px 8px;border-radius:8px"><b>${g}</b></div><ul style="margin:4px 0;padding:0;list-style:none">`;
    L.forEach(o=>{const k=[o.p,o.lab,o.b,o.f,(o.miss||[]).join(',')].join('|');const i=items.indexOf(o);
-    h+=`<li style="padding:5px 0;border-bottom:1px solid var(--line);${done[k]?'opacity:.45':''}">${esc(o.text)}${p!=='m37'?` <button class="chip" data-d="${i}">جهّز الطلب</button>`:''}</li>`});
+    h+=`<li style="padding:5px 0;border-bottom:1px solid var(--line);${done[k]?'opacity:.45':''}">${esc(o.text)}${!MQ.NODRAFT[p]?` <button class="chip" data-d="${i}">جهّز الطلب</button>`:''}</li>`});
    h+='</ul>'}
   h+='</div>'}
  if(!items.length)h+='<div class="card">مفيش ناقص بالفلتر ده.</div>';
@@ -240,6 +283,93 @@ async function globalSearch(){
   res.sort((a,b)=>String(b.r.date).localeCompare(String(a.r.date)));
   $('#gr').innerHTML=`<div class="card"><b>${res.length}</b> نتيجة${res.length>80?' (أول 80)':''}</div>`+res.slice(0,80).map(x=>`<div class="card" style="font-size:14px"><b>${esc(MQ.NAMES[x.p])}</b> · ${esc(x.r.sheet)} · رقم ${esc(x.r.nu)} · ${esc(x.r.date)}${x.r.k==='x'?' · ملغي':x.r.k==='d'?' · مغلق':' · معلّق'}<br>${esc(x.r.raw)}<br><small>${esc([x.r.loc,x.r.fl].filter(Boolean).join(' · '))}</small></div>`).join('')};
  let tm;$('#gq').oninput=()=>{clearTimeout(tm);tm=setTimeout(run,250)};
+}
+
+/* ===== الطلبات المعلقة: شاشة اختيار وطباعة PDF واحد ===== */
+function pendForm(p,r){
+ const T=r.T,pour=r.sh==='CPR';let id=null;
+ if(p==='s22')id=pour?'s22-pour':T==='CIVIL'?'s22-civil':T==='ARCH'?'s22-arch':(T==='ELEC'||T==='MEC')?'s22-mepx':null;
+ else if(p==='jac')id=pour?'jac-pour':T==='CIVIL'?'jac-civil':T==='ARCH'?'jac-arch':T==='ELEC'?'jac-elec':T==='MEC'?'jac-mech':null;
+ else if(p==='s1718')id=pour?'s1718-pour':T==='CIVIL'?'s1718-civil':T==='ARCH'?'s1718-arch':(T==='ELEC'||T==='MEC')?'s1718-mepx':null;
+ else if(p==='s35')id=pour?'s35-pour':T==='CIVIL'?'s35-civil':(T==='ELEC'||T==='MEC')?'s35-mepx':null;
+ else if(p==='m40')id=pour?'m40-pour':T==='CIVIL'?'m40-civil':T==='ARCH'?'m40-arch':T==='ELEC'?'m40-elec':T==='MEC'?'m40-mech':null;
+ else if(p==='m37')id=pour?'m37-pour':T==='ARCH'?'m37-arch':T==='ELEC'?'m37-elec':T==='MEC'?'m37-mech':null;
+ return id?(FORMS.find(x=>x.id===id)||null):null;
+}
+function pendVals(p,f,r){
+ const cl=t=>String(t||'').replace(/\s+/g,' ').trim();
+ const v={serial:String(r.nu||''),date:r.date||today()};
+ if(p==='m37'){const P={'m37-arch':'AZ-B37-IR-ARCH-','m37-elec':'AZ-B37-IR-ELEC-','m37-mech':'AZ-B37-IR-MEC-','m37-pour':'AZ-B37-CPR-STR-'}[f.id];if(P)v.serial=P+v.serial}
+ const fn=MQ.normfl(r.fl),ft=fn?MQ.floorTxt(fn):cl(r.fl);
+ if(f.marks)v.mark=r.T==='ELEC'?'elec':'mech';
+ if(f.id.endsWith('pour')){
+  const base=cl(String(r.raw||'').replace(/^[اأإ]ذن\s*صب\s*/,''));
+  if(f.fields.some(x=>x.k==='desc'))v.desc=cl(r.raw);
+  v.elem=p==='s1718'?'':base;
+  if(f.fields.some(x=>x.k==='loc'))v.loc=(ft+(p==='s22'||p==='jac'?(r.loc?' '+cl(r.loc):''):'')).trim();
+ }else{
+  v.desc=cl(r.raw);
+  if(f.fields.some(x=>x.k==='loc')){const m=/Z(?:ONE)?\s*\(?\s*(\d)/i.exec(String(r.loc||''));v.loc=m?'ZONE ('+m[1]+')':cl(r.loc)}
+  if(f.fields.some(x=>x.k==='bld')){if(p==='m37'){const m=/-\s*([A-Za-z])\s*$/.exec(String(r.nu||''));v.bld=m?m[1].toUpperCase():''}else{const l=cl(String(r.loc||'').toUpperCase());v.bld=/17/.test(l)?'B17':/18/.test(l)?'B18':''}}
+  if(f.fields.some(x=>x.k==='fl'))v.fl=p==='m37'?cl(r.fl||r.loc):(fn||cl(r.fl));
+ }
+ f.fields.filter(x=>x.kind==='text'&&v[x.k]==null).forEach(x=>v[x.k]=x.def_||'');
+ return v;
+}
+async function pendListPages(title,rows){
+ const S=2,PW=595,PH=842,M=42,W=(PW-2*M)*S;
+ await Promise.all(['400','700'].map(w=>document.fonts.load(w+' 20px NotoA','ابجد 12 ab')));
+ const mc=document.createElement('canvas');mc.width=10;mc.height=10;const mx=mc.getContext('2d');mx.direction='rtl';
+ const wrap=(t,sz,b,w)=>{mx.font=(b?'700 ':'400 ')+sz*S+'px NotoA,Arial,sans-serif';const L=[];let cur='';for(const x of String(t).split(/\s+/)){if(!x)continue;const tr=cur?cur+' '+x:x;if(cur&&mx.measureText(tr).width>w){L.push(cur);cur=x}else cur=tr}if(cur)L.push(cur);return L};
+ const items=rows.map(r=>({t:'#'+r.nu+' · '+(r.date||'')+' · '+String(r.raw||'').replace(/\s+/g,' ').trim()}));
+ items.forEach(it=>{it.lines=wrap(it.t,11,false,W-14*S);it.h=it.lines.length*11*1.5+6});
+ const pgs=[[]];let y=M+34;const bottom=PH-M-14;
+ items.forEach(it=>{if(y+it.h>bottom&&pgs[pgs.length-1].length){pgs.push([]);y=M+16}it.y=y;pgs[pgs.length-1].push(it);y+=it.h});
+ const out=[];
+ for(let pi=0;pi<pgs.length;pi++){
+  const cv=document.createElement('canvas');cv.width=PW*S;cv.height=PH*S;const c=cv.getContext('2d');
+  c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.fillStyle='#000';c.textBaseline='top';c.direction='rtl';c.textAlign='right';
+  const R=(PW-M)*S;
+  if(pi===0){c.font='700 '+15*S+'px NotoA,Arial,sans-serif';c.fillText(title,R,M*S)}
+  c.font='400 '+11*S+'px NotoA,Arial,sans-serif';
+  for(const it of pgs[pi]){it.lines.forEach((ln,i)=>c.fillText(ln,R-12*S,it.y*S+i*11*1.5*S));
+   c.beginPath();c.arc(R-4*S,it.y*S+11*1.5*S/2,2*S,0,7);c.fill()}
+  c.font='400 '+9*S+'px NotoA,Arial,sans-serif';c.fillStyle='#666';c.textAlign='center';c.fillText('صفحة '+(pi+1)+' من '+pgs.length,PW*S/2,(PH-M+4)*S);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));
+  out.push({jpg:new Uint8Array(await blob.arrayBuffer()),pw:PW,ph:PH,iw:cv.width,ih:cv.height})}
+ return out;
+}
+async function pendingScreen(){
+ app.innerHTML='<div class="card">بجهّز الطلبات المعلقة...</div>';
+ let syncE='';try{const r=await logSyncPull();if(r.pulled.length)toast('اتحدّث لوج: '+r.pulled.join('، '));syncE=r.err||''}catch(e){}
+ const groups=[];let total=0;
+ for(const p of MQ.PROJ){const logs=await MQ.load(p).catch(()=>null);if(!logs)continue;
+  const rows=logs.rows.filter(x=>x.k==='p');if(!rows.length)continue;
+  groups.push({p,rows:rows.map(r=>({p,r,f:pendForm(p,r)}))});total+=rows.length}
+ if(!groups.length){app.innerHTML='<div class="card">مفيش طلبات معلقة في اللوجات اللي على الجهاز ده.'+(syncE?'<br><br>'+esc(syncE):'')+'</div>';return}
+ let h=`<div class="card"><b>${total} طلب معلّق</b> في ${groups.length} مشروع<br><small>علّم اللي عايز تطبعه واضغط الزرار تحت. اللي ملوش نموذج بيتطبع في قايمة في آخر الملف.</small><div class="row" style="margin-top:6px"><button class="secondary" id="pa">تحديد الكل</button><button class="secondary" id="pn">إلغاء التحديد</button></div></div>`;
+ groups.forEach((g,gi)=>{h+=`<div class="card"><b>${esc(MQ.NAMES[g.p])} (${g.rows.length})</b>`;
+  g.rows.forEach((o,i)=>{h+=`<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px"><input type="checkbox" data-g="${gi}" data-i="${i}" checked style="margin-top:3px"><span><b>#${esc(o.r.nu)}</b> · ${esc(o.r.date||'')} · ${esc(o.r.sheet)}${o.f?'':' <span class="wa">(من غير نموذج)</span>'}<br><small>${esc(String(o.r.raw||'').replace(/\s+/g,' ').trim())}</small></span></label>`});
+  h+='</div>'});
+ h+='<div class="actions"><button class="primary full" id="pp">اطبع المحدد (PDF واحد)</button></div><div id="pprog" class="note" style="text-align:center"></div>';
+ app.innerHTML=h;
+ $('#pa').onclick=()=>app.querySelectorAll('input[type=checkbox]').forEach(c=>c.checked=true);
+ $('#pn').onclick=()=>app.querySelectorAll('input[type=checkbox]').forEach(c=>c.checked=false);
+ $('#pp').onclick=async()=>{
+  const prog=$('#pprog');
+  try{
+   const picked=[];app.querySelectorAll('input[type=checkbox]:checked').forEach(c=>picked.push(groups[+c.dataset.g].rows[+c.dataset.i]));
+   if(!picked.length){prog.textContent='علّم طلب واحد على الأقل';return}
+   const pages=[],lists={};let n=0;
+   for(const o of picked){n++;prog.textContent=`بجهّز ${n} / ${picked.length} ...`;
+    if(o.f)pages.push(await pageJpeg(o.f,pendVals(o.p,o.f,o.r)));
+    else (lists[o.p]=lists[o.p]||[]).push(o.r)}
+   for(const p of MQ.PROJ)if(lists[p]){const lp=await pendListPages('طلبات معلقة من غير نموذج: '+MQ.NAMES[p],lists[p]);lp.forEach(x=>pages.push(x))}
+   const blob=pdfFromPages(pages);
+   await MQ.deliverPdf([new File([blob],'pending-'+today()+'.pdf',{type:'application/pdf'})]);
+   prog.textContent='';
+  }catch(e){prog.textContent='حصل خطأ: '+(e.message||'')}
+ };
 }
 
 /* ===== تصدير اللوج: كل قيمة في عمودها الصح (القيم الافتراضية قبل ما يراجعها) ===== */
