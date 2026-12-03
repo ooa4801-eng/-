@@ -306,12 +306,12 @@ function pendVals(p,f,r){
  if(f.id.endsWith('pour')){
   const base=cl(String(r.raw||'').replace(/^[اأإ]ذن\s*صب\s*/,''));
   if(f.fields.some(x=>x.k==='desc'))v.desc=cl(r.raw);
-  v.elem=p==='s1718'?'':base;
-  if(f.fields.some(x=>x.k==='loc'))v.loc=(ft+(p==='s22'||p==='jac'?(r.loc?' '+cl(r.loc):''):'')).trim();
+  v.elem=p==='s1718'?'':(p==='m37'?((/(سقف|اعمدة|أعمدة|حوائط|سلالم|قواعد|ميدة|كمرات|بلاطة|اساسات|أساسات|رامب)/.exec(base)||[])[1]||base):base);
+  if(f.fields.some(x=>x.k==='loc'))v.loc=(p==='m37'?ft.replace(/^(الدور|دور)\s+/,''):ft+(p==='s22'||p==='jac'?(r.loc?' '+cl(r.loc):''):'')).trim();
  }else{
   v.desc=cl(r.raw);
   if(f.fields.some(x=>x.k==='loc')){const m=/Z(?:ONE)?\s*\(?\s*(\d)/i.exec(String(r.loc||''));v.loc=m?'ZONE ('+m[1]+')':cl(r.loc)}
-  if(f.fields.some(x=>x.k==='bld')){if(p==='m37'){const m=/-\s*([A-Za-z])\s*$/.exec(String(r.nu||''));v.bld=m?m[1].toUpperCase():''}else{const l=cl(String(r.loc||'').toUpperCase());v.bld=/17/.test(l)?'B17':/18/.test(l)?'B18':''}}
+  if(p==='m37')v.bld='37';else if(f.fields.some(x=>x.k==='bld')){{const l=cl(String(r.loc||'').toUpperCase());v.bld=/17/.test(l)?'B17':/18/.test(l)?'B18':''}}
   if(f.fields.some(x=>x.k==='fl'))v.fl=p==='m37'?cl(r.fl||r.loc):(fn||cl(r.fl));
  }
  f.fields.filter(x=>x.kind==='text'&&v[x.k]==null).forEach(x=>v[x.k]=x.def_||'');
@@ -348,31 +348,37 @@ async function pendingScreen(){
   const rows=logs.rows.filter(x=>x.k==='p');if(!rows.length)continue;
   groups.push({p,rows:rows.map(r=>({p,r,f:pendForm(p,r)}))});total+=rows.length}
  if(!groups.length){app.innerHTML='<div class="card">مفيش طلبات معلقة في اللوجات اللي على الجهاز ده.'+(syncE?'<br><br>'+esc(syncE):'')+'</div>';return}
- groups.forEach(g=>g.rows.forEach(o=>o.sel=true));
- let cur=groups.length===1?groups[0].p:'*';
- const selN=gs=>gs.reduce((a,g)=>a+g.rows.filter(o=>o.sel).length,0);
+ groups.forEach(g=>g.rows.forEach(o=>{o.sel=false;const r=o.r;o.cat=r.sh==='CPR'?'pour':({CIVIL:'civil',ARCH:'arch',ELEC:'elec',MEC:'mech'})[pendT(r)]||'other'}));
+ const CATS=[['civil','إنشائي'],['arch','معماري'],['elec','كهرباء'],['mech','ميكانيكا'],['pour','إذن صب'],['other','أخرى']];
+ let cur=groups.length===1?groups[0].p:'*',tr='*';
+ const inP=g=>cur==='*'?groups:groups.filter(x=>x.p===cur);
+ const vis=()=>{const o=[];inP().forEach(g=>g.rows.forEach((r,i)=>{if(tr==='*'||r.cat===tr)o.push({o:r,g,i})}));return o};
+ const cnt=rs=>rs.filter(x=>x.sel).length;
+ const allRows=()=>groups.flatMap(g=>g.rows);
  const view=()=>{
-  const gs=cur==='*'?groups:groups.filter(g=>g.p===cur),all=selN(groups),here=selN(gs);
-  let h=`<div class="card"><b>${total} طلب معلّق</b> في ${groups.length} مشروع<br><small>اختار المشروع من الأزرار، علّم اللي عايز تطبعه. التعليم بيفضل محفوظ لما تنقل بين المشاريع. اللي ملوش نموذج بيتطبع في قايمة في آخر الملف.</small>
-  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button class="chip" data-t="*" style="${cur==='*'?'background:var(--acc);color:#fff':''}">كل المشاريع (${all}/${total})</button>`+groups.map(g=>`<button class="chip" data-t="${g.p}" style="${cur===g.p?'background:var(--acc);color:#fff':''}">${esc(MQ.NAMES[g.p])} (${selN([g])}/${g.rows.length})</button>`).join('')+`</div>
-  <div class="row" style="margin-top:8px"><button class="secondary" id="pa">تحديد الكل${cur==='*'?'':' هنا'}</button><button class="secondary" id="pn">إلغاء التحديد${cur==='*'?'':' هنا'}</button></div></div>`;
-  gs.forEach(g=>{h+=`<div class="card"><b>${esc(MQ.NAMES[g.p])} (${g.rows.length})</b>`;
-   g.rows.forEach((o,i)=>{h+=`<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px"><input type="checkbox" data-g="${g.p}" data-i="${i}" ${o.sel?'checked':''} style="margin-top:3px"><span><b>#${esc(o.r.nu)}</b> · ${esc(o.r.date||'')} · ${esc(o.r.sheet)}${o.f?'':' <span class="wa">(من غير نموذج)</span>'}<br><small>${esc(String(o.r.raw||'').replace(/\s+/g,' ').trim())}</small></span></label>`});
-   h+='</div>'});
-  h+='<div class="actions">'+(cur==='*'?'':`<button class="primary full" id="pp1">اطبع المحدد في ${esc(MQ.NAMES[cur])} بس (${here})</button>`)+`<button class="${cur==='*'?'primary':'secondary'} full" id="pp">اطبع المحدد في كل المشاريع (${all}) PDF واحد</button></div><div id="pprog" class="note" style="text-align:center"></div>`;
+  const V=vis(),all=cnt(allRows()),here=V.filter(x=>x.o.sel).length;
+  const chip=(on,attr,txt)=>`<button class="chip" ${attr} style="${on?'background:var(--acc);color:#fff':''}">${txt}</button>`;
+  let h=`<div class="card"><b>${total} طلب معلّق</b> في ${groups.length} مشروع<br><small>اختار المشروع وبعدين التخصص، علّم اللي عايز تطبعه (مفيش حاجة معلّمة من الأول). التعليم بيفضل محفوظ لما تنقل بين المشاريع والتخصصات.</small>
+  <label style="margin-top:8px">المشروع</label><div class="chips" id="cp">${chip(cur==='*','data-p="*"','كل المشاريع')}`+groups.map(g=>chip(cur===g.p,`data-p="${g.p}"`,`${esc(MQ.NAMES[g.p])} (${cnt(g.rows)}/${g.rows.length})`)).join('')+`</div>
+  <label>التخصص</label><div class="chips" id="ct">${chip(tr==='*','data-c="*"','كل التخصصات')}`+CATS.map(([k,n])=>{const rs=inP().flatMap(g=>g.rows.filter(r=>r.cat===k));return rs.length?chip(tr===k,`data-c="${k}"`,`${n} (${cnt(rs)}/${rs.length})`):''}).join('')+`</div>
+  <div class="row" style="margin-top:8px"><button class="secondary" id="pa">تحديد الكل في العرض ده (${V.length})</button><button class="secondary" id="pn">إلغاء التحديد في العرض ده</button></div></div>`;
+  h+=`<div class="card">`+(V.length?V.map(x=>{const o=x.o;return `<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px"><input type="checkbox" data-g="${x.g.p}" data-i="${x.i}" ${o.sel?'checked':''} style="margin-top:3px"><span>${cur==='*'?'<small>'+esc(MQ.NAMES[x.g.p])+'</small><br>':''}<b>#${esc(o.r.nu)}</b> · ${esc(o.r.date||'')} · ${esc(o.r.sheet)}${o.f?'':' <span class="wa">(من غير نموذج)</span>'}<br><small>${esc(String(o.r.raw||'').replace(/\s+/g,' ').trim())}</small></span></label>`}).join(''):'مفيش طلبات في العرض ده.')+'</div>';
+  h+=`<div class="actions"><button class="primary full" id="pp1">اطبع المحدد في العرض ده (${here})</button><button class="secondary full" id="pp">اطبع كل المحدد في كل المشاريع (${all})</button></div><div id="pprog" class="note" style="text-align:center"></div>`;
   app.innerHTML=h;
-  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{cur=b.dataset.t;view();window.scrollTo(0,0)});
-  app.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{const g=groups.find(x=>x.p===c.dataset.g);g.rows[+c.dataset.i].sel=c.checked;
-   const hd=app.querySelectorAll('[data-t]');groups.concat([{p:'*'}]).forEach((g,k)=>{});view2()});
-  const view2=()=>{app.querySelectorAll('[data-t]').forEach(b=>{const t=b.dataset.t,gg=t==='*'?groups:groups.filter(x=>x.p===t),n=selN(gg),tt=gg.reduce((a,x)=>a+x.rows.length,0);b.textContent=(t==='*'?'كل المشاريع':MQ.NAMES[t])+' ('+n+'/'+tt+')'});
-   const p1=$('#pp1');if(p1)p1.textContent='اطبع المحدد في '+MQ.NAMES[cur]+' بس ('+selN(groups.filter(x=>x.p===cur))+')';
-   $('#pp').textContent='اطبع المحدد في كل المشاريع ('+selN(groups)+') PDF واحد'};
-  $('#pa').onclick=()=>{gs.forEach(g=>g.rows.forEach(o=>o.sel=true));view()};
-  $('#pn').onclick=()=>{gs.forEach(g=>g.rows.forEach(o=>o.sel=false));view()};
+  app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{cur=b.dataset.p;if(tr!=='*'&&!inP().some(g=>g.rows.some(r=>r.cat===tr)))tr='*';view();window.scrollTo(0,0)});
+  app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{tr=b.dataset.c;view();window.scrollTo(0,0)});
+  app.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{const g=groups.find(x=>x.p===c.dataset.g);g.rows[+c.dataset.i].sel=c.checked;upd()});
+  const upd=()=>{
+   app.querySelectorAll('[data-p]').forEach(b=>{const t=b.dataset.p;b.textContent=t==='*'?'كل المشاريع':MQ.NAMES[t]+' ('+cnt(groups.find(g=>g.p===t).rows)+'/'+groups.find(g=>g.p===t).rows.length+')'});
+   app.querySelectorAll('[data-c]').forEach(b=>{const k=b.dataset.c;if(k==='*')return;const rs=inP().flatMap(g=>g.rows.filter(r=>r.cat===k));b.textContent=CATS.find(x=>x[0]===k)[1]+' ('+cnt(rs)+'/'+rs.length+')'});
+   $('#pp1').textContent='اطبع المحدد في العرض ده ('+vis().filter(x=>x.o.sel).length+')';
+   $('#pp').textContent='اطبع كل المحدد في كل المشاريع ('+cnt(allRows())+')'};
+  $('#pa').onclick=()=>{V.forEach(x=>x.o.sel=true);view()};
+  $('#pn').onclick=()=>{V.forEach(x=>x.o.sel=false);view()};
   const run=async scope=>{
    const prog=$('#pprog');
    try{
-    const picked=[];(scope==='*'?groups:groups.filter(g=>g.p===scope)).forEach(g=>g.rows.forEach(o=>{if(o.sel)picked.push(o)}));
+    const picked=(scope==='*'?allRows():vis().map(x=>x.o)).filter(o=>o.sel);
     if(!picked.length){prog.textContent='علّم طلب واحد على الأقل';return}
     const pages=[],lists={};let n=0;
     for(const o of picked){n++;prog.textContent=`بجهّز ${n} / ${picked.length} ...`;
@@ -380,11 +386,11 @@ async function pendingScreen(){
      else (lists[o.p]=lists[o.p]||[]).push(o.r)}
     for(const p of MQ.PROJ)if(lists[p]){const lp=await pendListPages('طلبات معلقة من غير نموذج: '+MQ.NAMES[p],lists[p]);lp.forEach(x=>pages.push(x))}
     const blob=pdfFromPages(pages);
-    await MQ.deliverPdf([new File([blob],'pending-'+(scope==='*'?'all':scope)+'-'+today()+'.pdf',{type:'application/pdf'})]);
+    await MQ.deliverPdf([new File([blob],'pending-'+(scope==='*'?'all':(cur==='*'?'view':cur)+(tr==='*'?'':'-'+tr))+'-'+today()+'.pdf',{type:'application/pdf'})]);
     prog.textContent='';
    }catch(e){prog.textContent='حصل خطأ: '+(e.message||'')}
   };
-  $('#pp').onclick=()=>run('*');const p1=$('#pp1');if(p1)p1.onclick=()=>run(cur);
+  $('#pp').onclick=()=>run('*');$('#pp1').onclick=()=>run('v');
  };
  view();
 }
