@@ -1,19 +1,19 @@
 /* ===== الناقص / البحث / الهيكل (إصدار 15.5) ===== */
 const MQ={
-FN:{'الجراج':'الجراج','GR':'الأرضي','1ST':'الأول','2ND':'الثاني','3RD':'الثالث','4TH':'الرابع','5TH':'الخامس','6TH':'السادس','7TH':'السابع','8TH':'الثامن','9TH':'التاسع','10TH':'العاشر','11TH':'الحادي عشر','12TH':'الثاني عشر','13TH':'الثالث عشر','PODIUM':'البوديوم','البدروم':'البدروم','الخدمات':'الخدمات','الميزانين':'الميزانين'},
+FN:{'الجراج':'الجراج','GR':'الأرضي','1ST':'الأول','2ND':'الثاني','3RD':'الثالث','4TH':'الرابع','5TH':'الخامس','6TH':'السادس','7TH':'السابع','8TH':'الثامن','9TH':'التاسع','10TH':'العاشر','11TH':'الحادي عشر','12TH':'الثاني عشر','13TH':'الثالث عشر','PODIUM':'البوديوم','البدروم':'البدروم','الخدمات':'الخدمات','الميزانين':'الميزانين','واجهات':'الواجهات','مناور':'المناور'},
 ord:i=>i+({1:'ST',2:'ND',3:'RD'}[i]||'TH'),
 NAMES:{s22:'صواري – قطعة 22',jac:'جكرندا',s1718:'صواري – قطعة 17 و 18',m37:'مروج – قطعة 37',s35:'صواري – قطعة 35 (النادي)',m40:'مروج – قطعة 40 (النادي)'},
 PROJ:['s22','jac','s1718','m37','s35','m40'],
 CLUBS:{s35:1,m40:1},NODRAFT:{m37:1,s35:1,m40:1}
 };
 MQ.ALLF=['PODIUM','الجراج','البدروم','الميزانين','GR',...Array.from({length:13},(_,i)=>MQ.ord(i+1)),'الخدمات'];
-MQ.fidx=f=>{const i=MQ.ALLF.indexOf(f);return i<0?99:i};
+MQ.fidx=f=>{const i=MQ.ALLF.indexOf(f);return f==='واجهات'?100:f==='مناور'?101:i<0?99:i};
 MQ.DEF=()=>{const o=MQ.ord,R=(a,b)=>Array.from({length:b-a+1},(_,i)=>o(a+i));
  return{
- s22:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,12)],res:['GR',...R(1,12)],n:{Z1:4,Z2:4,Z3:4,Z4:4,Z5:4,Z6:4,'بدون زون':0},bn:{'بدون زون':'من غير زون (NO ZONE)',Z1:'زون 1 (E, D)',Z2:'زون 2 (F)',Z3:'زون 3 (G, H)',Z4:'زون 4 (I)',Z5:'زون 5 (A, B)',Z6:'زون 6 (C)'}},
- jac:{floors:['البدروم','الجراج','GR','الخدمات',...R(1,13)],res:['GR',...R(1,13)],n:{'عمارة A':3,'عمارة B':4,'عمارة C':4,'عمارة D':6,'عمارة E':4,'عمارة F':4,'عمارة G':3,'عمارة H':4,'عمارة I':4,'المول جزء 1':0,'المول جزء 2':0,'المول جزء 3':0,'المول جزء 4':0},bn:{}},
- s1718:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,11)],res:['GR',...R(1,11)],n:{B17:6,B18:6},bn:{B17:'عمارة 17',B18:'عمارة 18'}},
- m37:{floors:['البدروم','GR','الميزانين','الخدمات',...R(2,13)],res:R(2,13),n:{'':7},bn:{'':'مروج 37'}},
+ s22:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,12)],res:['GR',...R(1,12)],n:{Z1:4,Z2:4,Z3:4,Z4:4,Z5:4,Z6:4,'بدون زون':0},fac:{Z1:4,Z2:3,Z3:2,Z4:3,Z5:3,Z6:3},lw:{Z1:4,Z2:2,Z3:2,Z4:2,Z5:5,Z6:1},bn:{'بدون زون':'من غير زون (NO ZONE)',Z1:'زون 1 (E, D)',Z2:'زون 2 (F)',Z3:'زون 3 (G, H)',Z4:'زون 4 (I)',Z5:'زون 5 (A, B)',Z6:'زون 6 (C)'}},
+ jac:{floors:['البدروم','الجراج','GR','الخدمات',...R(1,13)],res:['GR',...R(1,13)],n:{'عمارة A':3,'عمارة B':4,'عمارة C':4,'عمارة D':6,'عمارة E':4,'عمارة F':4,'عمارة G':3,'عمارة H':4,'عمارة I':4,'المول جزء 1':0,'المول جزء 2':0,'المول جزء 3':0,'المول جزء 4':0},fac:{},lw:{},bn:{}},
+ s1718:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,11)],res:['GR',...R(1,11)],n:{B17:6,B18:6},fac:{},lw:{},bn:{B17:'عمارة 17',B18:'عمارة 18'}},
+ m37:{floors:['البدروم','GR','الميزانين','الخدمات',...R(2,13)],res:R(2,13),n:{'':7},fac:{},lw:{},bn:{'':'مروج 37'}},
  s35:{floors:[],res:[],n:{},bn:{}},
  m40:{floors:[],res:[],n:{},bn:{}}}};
 MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}catch(e){}const d=MQ.DEF();for(const p in d)if(!s[p])s[p]=d[p];else{for(const k in d[p])if(s[p][k]==null)s[p][k]=d[p][k]}
@@ -96,7 +96,7 @@ MQ.prep=(p,rows)=>{const res=[];
   else if(p==='m37'){let f=MQ.normfl(r.fl)||MQ.descfl(r.raw);if(f==='PODIUM')f='البدروم';if(f)res.push(Object.assign({},r,{b:'',f}))}
  }
  return res};
-MQ.run=(p,rows,cfg)=>{
+MQ.run0=(p,rows,cfg)=>{
  if(MQ.CLUBS[p]){
   const out=[],have=MQ.ITEMS.map(x=>rows.filter(x[3]));
   MQ.ITEMS.forEach((it,i)=>{if(have[i].length)return;
@@ -135,9 +135,44 @@ MQ.run=(p,rows,cfg)=>{
   })}
  out.forEach(o=>o.text=MQ.sent(o,cfg));
  return out};
+/* ===== الواجهات والمناور ===== */
+MQ.FAC=[['طرطشة وفايبر',d=>/طرطش|فايبر|فيبر|فبر/.test(d)],['بؤج وأوتار',d=>/بؤج|بوج|اوتار/.test(d)],['ملو المحارة',d=>/ملو|محار/.test(d)],['تركيب GRC',d=>/GRC/i.test(d)&&!/دهان|دهن|معالج/.test(d)],['معالجة GRC',d=>/GRC/i.test(d)&&/معالج/.test(d)],['دهان سيلر',d=>/(دهان|دهن)/.test(d)&&/سيلر/.test(d)],['دهان مادة حوائط وGRC',d=>/(دهان|دهن)/.test(d)&&/مادة/.test(d)&&!/سيلر/.test(d)],['دهانات GRC',d=>/(دهان|دهن)/.test(d)&&/GRC/i.test(d)&&!/مادة|سيلر/.test(d)],['تركيب طوب سورناجة',d=>/سورناج/.test(d)],['تركيب قرميد السطح',d=>/قرميد/.test(d)]];
+MQ.LW=[['طرطشة وفايبر',MQ.FAC[0][1]],['بؤج وأوتار',MQ.FAC[1][1]],['ملو المحارة',MQ.FAC[2][1]],['دهان مادة',d=>/دهان|دهن|مادة/.test(d)]];
+MQ.FWORD={'دهان سيلر':'تسليم اعمال دهان سيلر','دهان مادة حوائط وGRC':'تسليم اعمال دهان مادة حوائط وGRC','دهانات GRC':'تسليم اعمال دهانات GRC','دهان مادة':'تسليم اعمال دهان مادة','تركيب GRC':'تسليم اعمال تركيب GRC','معالجة GRC':'تسليم اعمال معالجة GRC','تركيب طوب سورناجة':'تسليم اعمال تركيب طوب سورناجة','تركيب قرميد السطح':'تسليم اعمال تركيب قرميد السطح'};
+MQ.FSET={fac:{list:MQ.FAC,wk:'واجهة',f:'واجهات',desc:i=>i<=7?Array.from({length:7-i},(_,j)=>i+1+j):[]},lw:{list:MQ.LW,wk:'منور',f:'مناور',desc:i=>Array.from({length:3-i},(_,j)=>i+1+j)}};
+MQ.zn=(b,cfg,p)=>/^Z\d$/.test(b)?'زون '+b.slice(1):(MQ.bname(p,b,cfg)||b);
+/* صفوف الواجهات/المناور: يرجع {u:[{kind,b,k,r,d}], bad:[{r,why}]} */
+MQ.prepFac=(p,rows,cfg)=>{const u=[],bad=[];if(p!=='s22')return{u,bad};
+ for(const r of rows){const fl=MQ.NORM(r.fl).replace(/\s+/g,'');const raw=MQ.dig(String(r.raw||''));
+  let kind=/^(ال)?(وجهات|واجهات)$/.test(fl)?'fac':/منور|مناور/.test(fl)?'lw':'';
+  if(!kind&&!MQ.normfl(r.fl)&&!fl&&/منور/.test(raw))kind='lw';
+  if(!kind)continue;
+  const m=/ZONE\s*\((\d)\)/i.exec(r.loc),b=m?'Z'+m[1]:'';
+  const wk=MQ.FSET[kind].wk,rx=kind==='fac'?/(?:واجه|وجه)[ةه]?\s*(?:رقم)?\s*\(?\s*(\d+)/:/منور\s*(?:رقم)?\s*\(?\s*(\d+)/;
+  const mk=rx.exec(raw),k=mk?+mk[1]:0,d=MQ.NORM(raw);
+  const info={r,kind,b,k,d};
+  if(!b){bad.push(Object.assign(info,{why:'مفيش زون في المكان'}));continue}
+  if(!k){bad.push(Object.assign(info,{why:'مش مكتوب فيه رقم ال'+wk}));continue}
+  const cnt=(cfg[p][kind]||{})[b]||0;
+  if(k>cnt){bad.push(Object.assign(info,{why:cnt?wk+' رقم '+k+' أكبر من العدد المسجل في الإعداد ('+cnt+')':'مفيش '+wk+'ات مسجلة للزون ده في الإعداد'}));continue}
+  const hit=MQ.FSET[kind].list.map(it=>it[1](d));
+  if(!hit.some(Boolean)){bad.push(Object.assign(info,{why:'نوع الشغل مش واضح من الوصف'}));continue}
+  u.push(Object.assign(info,{hit}))}
+ return{u,bad}};
+MQ.runFac=(p,rows,cfg)=>{const out=[],{u}=MQ.prepFac(p,rows,cfg),G={};
+ for(const x of u){const key=x.kind+'|'+x.b+'|'+x.k;(G[key]=G[key]||{x,rs:[]}).rs.push(x)}
+ for(const key in G){const {x,rs}=G[key],S=MQ.FSET[x.kind],n=S.list.length;
+  const have=S.list.map((it,i)=>rs.filter(q=>q.hit[i]));
+  S.list.forEach((it,i)=>{if(have[i].length)return;const later=S.desc(i).filter(j=>have[j].length);if(!later.length)return;
+   let d='';later.forEach(j=>have[j].forEach(q=>{const dt=q.r.date;if(dt&&(!d||dt<d))d=dt}));
+   out.push({p,b:x.b,f:S.f,kind:x.kind,wk:S.wk,lab:it[0],miss:[x.k],grp:'معماري',due:d})})}
+ return out};
+MQ.facBad=(p,rows,cfg)=>MQ.prepFac(p,rows,cfg).bad;
+MQ.run=(p,rows,cfg)=>{const o=MQ.run0(p,rows,cfg);if(MQ.CLUBS[p])return o;const f=MQ.runFac(p,rows,cfg);f.forEach(z=>z.text=MQ.sent(z,cfg));return o.concat(f)};
 MQ.bname=(p,b,cfg)=>{const n=(cfg[p].bn||{})[b];if(n)return n;return b};
-MQ.floorTxt=f=>f==='PODIUM'?'البوديوم':f==='الخدمات'?'الخدمات':f==='البدروم'?'البدروم':f==='الجراج'?'الجراج':f==='الميزانين'?'الميزانين':'الدور '+MQ.FN[f];
+MQ.floorTxt=f=>f==='واجهات'||f==='مناور'?'':f==='PODIUM'?'البوديوم':f==='الخدمات'?'الخدمات':f==='البدروم'?'البدروم':f==='الجراج'?'الجراج':f==='الميزانين'?'الميزانين':'الدور '+MQ.FN[f];
 MQ.sent=(o,cfg)=>{
+ if(o.kind==='fac'||o.kind==='lw')return`${MQ.zn(o.b,cfg,o.p)} ${o.wk} رقم ${o.miss[0]} ملهاش ريكوست ${o.lab}.`;
  const bn=o.b?MQ.bname(o.p,o.b,cfg):'';const fn=MQ.floorTxt(o.f);const where=(fn+' '+bn).trim();
  const lab=o.lab;
  if(o.kind==='apts'&&o.miss&&o.miss.length)return o.miss.length===1?`شقة ${o.miss[0]} ${where} ملهاش ريكوست ${lab}.`:`شقق ${o.miss.join(' و')} ${where} ملهمش ريكوست ${lab}.`;
@@ -158,12 +193,13 @@ MQ.formFor=(p,o)=>{
 MQ.draft=(o,cfg,logs,ctr)=>{
  const ff=MQ.formFor(o.p,o);if(!ff)return null;
  const f=FORMS.find(x=>x.id===ff.id);if(!f)return null;
- const fn=MQ.floorTxt(o.f),apt=o.miss&&o.miss.length?(o.miss.length>1?' شقق رقم ('+o.miss.join('-')+')':' شقة رقم ('+o.miss[0]+')'):'';
- const word=MQ.WORD[o.lab]||('تسليم اعمال '+o.lab);
+ const fac=o.kind==='fac'||o.kind==='lw',fn=MQ.floorTxt(o.f),apt=!fac&&o.miss&&o.miss.length?(o.miss.length>1?' شقق رقم ('+o.miss.join('-')+')':' شقة رقم ('+o.miss[0]+')'):'';
+ const word=(fac&&MQ.FWORD[o.lab])||MQ.WORD[o.lab]||('تسليم اعمال '+o.lab);
  let init={};const pour=/^إذن صب/.test(o.lab),elem=/السقف/.test(o.lab)?'سقف':'اعمدة';
  const bshort=o.p==='s22'?o.b:o.p==='jac'?o.b.replace('عمارة ','عمارة (')+(o.b.startsWith('عمارة')?')':''):'';
  if(o.p==='s22'){
-  if(pour){init={loc:fn+' '+o.b,elem:elem}}
+  if(fac)init={desc:`${word} ${MQ.zn(o.b)} ${o.wk} رقم ${o.miss[0]}`,loc:'ZONE ('+o.b.slice(1)+')'};
+  else if(pour){init={loc:fn+' '+o.b,elem:elem}}
   else init={desc:`${word}${apt} ${fn} ${o.b}`.replace(/\s+/g,' ').trim(),loc:'ZONE ('+o.b.slice(1)+')'}}
  else if(o.p==='jac'){
   if(pour){init={loc:`${fn} ${bshort}`.trim(),elem:elem}}
@@ -198,11 +234,11 @@ function missingHome(){
 }
 function setupScreen(){
  const cfg=MQ.cfg();let h='';
- h+=`<div class="card"><b>ترتيب البنود (السلسلة)</b><div style="font-size:13px;line-height:1.9;margin-top:6px">نجارة / حدادة / إذن صب أعمدة ← السقف ← قد المباني ← رفع المباني ← طرطشة وفايبر ← بؤج وأوتار ← (علب ومواسير وشدادات + صرف التكييف) ← ملو المحارة ← معجون ← سيلر<br><b>سلسلة المياه:</b> تغذية ← عزل وجه 1 ← عزل وجه 2 ← اختبار العزل ← صرف (مستقلة عن المحارة، ومش بتتطلب في البدروم والجراج).<br>أي بند بيتحسب ناقص بس لو فيه خطوة بعده في نفس السلسلة اتطلبت.</div></div>`;
+ h+=`<div class="card"><b>ترتيب البنود (السلسلة)</b><div style="font-size:13px;line-height:1.9;margin-top:6px">نجارة / حدادة / إذن صب أعمدة ← السقف ← قد المباني ← رفع المباني ← طرطشة وفايبر ← بؤج وأوتار ← (علب ومواسير وشدادات + صرف التكييف) ← ملو المحارة ← معجون ← سيلر<br><b>سلسلة المياه:</b> تغذية ← عزل وجه 1 ← عزل وجه 2 ← اختبار العزل ← صرف (مستقلة عن المحارة، ومش بتتطلب في البدروم والجراج).<br><b>الواجهات:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← تركيب GRC ← معالجة GRC ← دهان سيلر ← دهان مادة حوائط وGRC ← دهانات GRC (وتركيب طوب سورناجة وقرميد السطح مستقلين). <b>المناور:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← دهان مادة. نفس البنود على كل الواجهات وكل المناور.<br>أي بند بيتحسب ناقص بس لو فيه خطوة بعده في نفس السلسلة اتطلبت.</div></div>`;
  for(const p of MQ.PROJ){const s=cfg[p];
   if(MQ.CLUBS[p]){h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><div style="font-size:13px;line-height:1.8;margin-top:4px">نادي: مفيش أماكن معرّفة. التقرير بيتابع اللوج كله بنفس ترتيب البنود، وبيطلع أي بند معروف اتنسى وفي بنود بعده اتعملت. أي ريكوست لشغل مش من البنود المعروفة (طرق، أسفلت، نجيل، تنسيق حدائق...) بيتجاهل تماماً.</div></div>`;continue}
-  h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><label>المباني / الزونات وعدد الشقق في الدور (0 = من غير شقق)</label>`;
-  for(const b in s.n)h+=`<div class="row" style="align-items:center"><div>${esc(MQ.bname(p,b,cfg)||b)}</div><div><input type="number" inputmode="numeric" data-b="${esc(b)}" value="${s.n[b]}"></div></div>`;
+  h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><label>المباني / الزونات: عدد الشقق في الدور (0 = من غير شقق) + عدد الواجهات + عدد المناور (لكل مبنى أو زون)</label>`;
+  for(const b in s.n)h+=`<div class="row" style="align-items:center"><div>${esc(MQ.bname(p,b,cfg)||b)}</div><div><input type="number" inputmode="numeric" data-b="${esc(b)}" value="${s.n[b]}"></div></div><div class="row" style="align-items:center;margin:-4px 0 8px"><div><small>عدد الواجهات</small><input type="number" inputmode="numeric" data-fc="${esc(b)}" value="${(s.fac||{})[b]||0}"></div><div><small>عدد المناور</small><input type="number" inputmode="numeric" data-lc="${esc(b)}" value="${(s.lw||{})[b]||0}"></div></div>`;
   h+=`<label>الأدوار الموجودة (اضغط للإيقاف والتشغيل)</label><div class="chips fl">`;
   MQ.ALLF.forEach(f=>{if(f==='الجراج'&&p!=='jac')return;if(f==='الميزانين'&&p!=='m37')return;if(f==='PODIUM'&&(p==='jac'||p==='m37'))return;const on=s.floors.includes(f);h+=`<button type="button" class="chip" data-f="${f}" style="${on?'background:#dbeafe;border-color:#2563eb':'opacity:.5'}">${MQ.FN[f]}</button>`});
   h+=`</div><label>الأدوار السكنية (فيها شقق)</label><div class="chips rs">`;
@@ -217,7 +253,7 @@ function setupScreen(){
  h+='</div><button type="button" class="secondary full" id="addx">+ أضف بند</button></div>';
  h+='<div class="actions"><button class="primary full" id="sv">حفظ</button><button class="secondary" id="rs">رجوع للقيم الافتراضية</button></div>';
  app.innerHTML=h;
- const read=()=>{const c=MQ.cfg();document.querySelectorAll('[data-p]').forEach(d=>{const p=d.dataset.p;d.querySelectorAll('input[data-b]').forEach(i=>c[p].n[i.dataset.b]=Math.max(0,+i.value||0))});return c};
+ const read=()=>{const c=MQ.cfg();document.querySelectorAll('[data-p]').forEach(d=>{const p=d.dataset.p;d.querySelectorAll('input[data-b]').forEach(i=>c[p].n[i.dataset.b]=Math.max(0,+i.value||0));c[p].fac=c[p].fac||{};c[p].lw=c[p].lw||{};d.querySelectorAll('input[data-fc]').forEach(i=>c[p].fac[i.dataset.fc]=Math.max(0,+i.value||0));d.querySelectorAll('input[data-lc]').forEach(i=>c[p].lw[i.dataset.lc]=Math.max(0,+i.value||0))});return c};
  const xitem=(el,c)=>{const d=el.closest('[data-x]');return d?c.extra.find(z=>String(z.id)===d.dataset.x):null};
  app.onchange=e=>{const t=e.target;if(!t.dataset)return;const c=read();const x=xitem(t,c);if(!x)return;
   if(t.dataset.xn!=null)x.name=t.value.trim();else if(t.dataset.xg!=null)x.grp=t.value;else if(t.dataset.xa!=null)x.after=t.value;else return;
@@ -258,6 +294,7 @@ async function missingReport(p,flt){
    h+='</ul>'}
   h+='</div>'}
  if(!items.length)h+='<div class="card">مفيش ناقص بالفلتر ده.</div>';
+ {const bad=MQ.facBad(p,logs.rows,cfg);if(bad.length)h+=`<div class="card" style="border-color:#b45309"><b>ريكوستات واجهات/مناور معرفتش أطابقها (${bad.length})</b><div style="font-size:13px;margin:4px 0">دي مش داخلة في حساب الناقص فوق. صلّح الوصف في اللوج أو الإعداد وهتتحسب.</div><ul style="margin:4px 0;padding:0;list-style:none">${bad.map(x=>`<li style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">${esc(x.r.nu)} · ${esc(String(x.r.raw).replace(/\s+/g,' ').trim())}<br><small>${esc(x.why)}</small></li>`).join('')}</ul></div>`}
  app.innerHTML=h;
  const re=()=>missingReport(p,{b:($('#fb')||{}).value||'',f:$('#ff').value,g:$('#fg').value});
  ['#fb','#ff','#fg'].forEach(s=>{const e=$(s);if(e)e.onchange=re});
