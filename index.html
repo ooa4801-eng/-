@@ -254,7 +254,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.18 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.20 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -286,45 +286,78 @@ async function logRows(p){
         text:jnd(g(row,'DESCRIPTION'),g(row,'LOCATION','CLUSTER'),g(row,'FLOOR'))})}}}}catch(e){}
   LOGC[p]={t:Date.now(),r};return r;
 }
-/* مشترك بين صفوف اللوج: منضم من غير ما الجزء يتكرر */
+/* الدور: قيمة واحدة واضحة أو مفيش. البدروم دور لوحده، ومش الأرضي ولا الأول */
+const DFLW={ارضي:'G',ارض:'G',ground:'G',groundfloor:'G',basement:'B',بدروم:'B',roof:'R',روف:'R',سطح:'R',podium:'M',mezzanine:'M',ميزانين:'M',services:'S',خدمات:'S',garage:'GAR',جراج:'GAR'};
+function dupFloorOf(t){
+  const w=dnorm(t).split(' ').filter(Boolean),out=new Set();
+  for(let i=0;i<w.length;i++){
+    const x=w[i].replace(/^ال(?=.{2,})/,'');if(!x)continue;
+    const pr=(w[i-1]||'').replace(/^ال(?=.{2,})/,''),nx=(w[i+1]||'').replace(/^ال/,'');
+    if(pr==='جزء')continue;
+    if(x==='حادي'&&nx==='عشر'){out.add('N11');continue}
+    if(x==='ثاني'&&nx==='عشر'){out.add('N12');continue}
+    if(FLMAP[x]!=null){out.add('N'+FLMAP[x]);continue}
+    const m=/^(\d+)(st|nd|rd|th)$/.exec(x);if(m){out.add('N'+(+m[1]));continue}
+    if(/^\d+$/.test(x)&&pr==='دور'){out.add('N'+(+x));continue}
+    if(DFLW[x]){out.add(DFLW[x]);continue}
+    if(/^b[123]$/.test(x)){out.add('B');continue}
+  }
+  if(out.has('B'))return 'B';
+  return out.size===1?[...out][0]:'';
+}
+/* منضم من غير ما الجزء يتكرر (نفس الكلام أو نفس الدور) */
 const jtok=s=>dtoks(s).map(w=>w.replace(/^ل(?=.{2,})/,''));
-const jnd=(...ps)=>{const out=[],seen=new Set();for(const p of ps){const s=cl(p||'');if(!s)continue;const tk=jtok(s);if(tk.length&&tk.every(w=>seen.has(w)))continue;out.push(s);tk.forEach(w=>seen.add(w))}return out.join(' ')};
+const jnd=(...ps)=>{const out=[],seen=new Set();let fl='';for(const p of ps){const s=cl(p||'');if(!s)continue;const tk=jtok(s);
+  if(tk.length&&tk.every(w=>seen.has(w)))continue;
+  const pf=dupFloorOf(s);if(pf&&fl&&pf===fl)continue;
+  out.push(s);tk.forEach(w=>seen.add(w));if(pf)fl=pf}return out.join(' ')};
 /* التكرار: نفس البند ونفس الدور ونفس العمارة بالظبط (ونفس الشقة لو مكتوبة) */
 const DKC=new Map();
-function dupParse(f,text){
-  const k=f.id+'|'+cl(text||'');if(DKC.has(k))return DKC.get(k);
-  const m=RQ.man;RQ.man={};
-  let R;try{R=RQ.read(f,{desc:cl(text||'')})}catch(e){R={}}finally{RQ.man=m}
-  const o={item:cl(R.item||''),extra:cl(R.extra||''),floor:cl(R.floor||''),bld:cl(R.bld||''),apt:cl(R.apt||'')};
-  if(DKC.size>4000)DKC.clear();DKC.set(k,o);return o;
+function dupParse(f,text,cur){
+  const key=cl(text||''),k=(cur?'M|':'C|')+f.id+'|'+key;
+  if(!cur&&DKC.has(k))return DKC.get(k);
+  const sv=RQ.man;if(!cur)RQ.man={};
+  let R;try{R=RQ.read(f,{desc:key})}catch(e){R={}}finally{RQ.man=sv}
+  const o={item:cl(R.item||''),extra:cl(R.extra||''),bld:cl(R.bld||''),apt:cl(R.apt||'')};
+  if(!cur){if(DKC.size>4000)DKC.clear();DKC.set(k,o)}
+  return o;
 }
-const DFLN={ground:'ارضي',basement:'بدروم',podium:'ميزانين',services:'خدمات',roof:'روف',roofs:'روف'};
-const dupFl=x=>{const w=cl(RQN(x||'')).replace(/\s+/g,'');if(!w)return'';const s=w.replace(/^ال(?=.{2,})/,'');if(FLMAP[s]!=null)return String(FLMAP[s]);const m=/^(\d+)(st|nd|rd|th)?$/i.exec(s);if(m)return String(+m[1]);return DFLN[s]||s};
 const dupBd=x=>String(x||'').toUpperCase().replace(/[()\[\]\s]/g,'');
-function dupKeyOf(f,v,text){
-  const R=dupParse(f,text!=null?text:(v?[v.desc,v.elem,v.loc,v.bld].filter(Boolean).join(' '):''));
-  return{it:RQN(cl(R.item||R.extra||'')),fl:dupFl((v&&v.fl!=null&&v.fl!=='')?v.fl:R.floor),bl:dupBd((v&&v.bld)||R.bld),ap:RQN(cl(R.apt||''))};
+const dupWorks=t=>cl(String(t||'').split(/\s+/).filter(w=>{const n=RQN(w).replace(/[()]/g,'');if(!n)return false;
+  const s=n.replace(/^ال(?=.{2,})/,'');if(FLMAP[s]!=null)return false;if(/^\d+(st|nd|rd|th)$/i.test(n))return false;
+  if(DFLW[s.toLowerCase()])return false;if(/^b[123]$/i.test(n))return false;return true}).join(' '));
+function dupKeyOf(f,v,text,cur){
+  const t=text!=null?text:(v?[v.desc,v.elem,v.loc,v.bld].filter(Boolean).join(' '):'');
+  const R=dupParse(f,t,cur);
+  return{it:RQN(cl(R.item||dupWorks(R.extra)||'')),fl:dupFloorOf(t),bl:dupBd(R.bld),ap:RQN(cl(R.apt||''))};
 }
-const dupSame=(a,b)=>!!a.it&&!!b.it&&a.it===b.it&&a.fl===b.fl&&a.bl===b.bl&&a.ap===b.ap;
+const dupCarriesBld=f=>{try{return !!(RQ.need(f).bld||f.fields.some(x=>x.k==='bld'))}catch(e){return false}};
+function dupSame(f,a,b){
+  if(!a.it||!b.it||a.it!==b.it)return false;
+  if(!a.fl||!b.fl||a.fl!==b.fl)return false;
+  if(a.ap!==b.ap)return false;
+  if(dupCarriesBld(f)&&(!a.bl||!b.bl))return false;
+  return a.bl===b.bl;
+}
 async function dupLog(f,v){
-  const cur=dupKeyOf(f,v);if(!cur.it)return[];
+  const cur=dupKeyOf(f,v,null,true);if(!cur.it)return[];
   const t=exTarget(f.id,v.mark),out=[];
   const rows=await logRows(f.proj);
   for(const r of rows){
     if(t&&r.sheet!==t.sheet)continue;
     if(t&&r.trade&&t.tag&&r.trade!==t.tag)continue;
-    if(dupSame(cur,dupKeyOf(f,null,r.text)))out.push({src:'log',serial:r.serial,date:r.date,text:r.text})
+    if(dupSame(f,cur,dupKeyOf(f,null,r.text)))out.push({src:'log',serial:r.serial,date:r.date,text:r.text})
   }
   return out;
 }
 function dupFind(f,v,skipSerial){
-  const cur=dupKeyOf(f,v);if(!cur.it)return[];
+  const cur=dupKeyOf(f,v,null,true);if(!cur.it)return[];
   const out=[];
   for(const h of st.hist){
     const y=FORMS.find(z=>z.id===h.id);if(!y||y.proj!==f.proj||h.id!==f.id)continue;
     if(String(h.v.serial)===String(skipSerial))continue;
     if(st.exp&&st.exp[h.id+'|'+h.v.serial])continue;
-    if(dupSame(cur,dupKeyOf(f,h.v)))out.push({src:'app',serial:h.v.serial,date:h.v.date,text:jnd(h.v.desc,h.v.elem,h.v.bld),type:y.type})
+    if(dupSame(f,cur,dupKeyOf(f,h.v)))out.push({src:'app',serial:h.v.serial,date:h.v.date,text:jnd(h.v.desc,h.v.elem,h.v.bld),type:y.type})
   }
   return out.sort((x,y)=>String(y.date||'').localeCompare(String(x.date||'')));
 }
@@ -794,15 +827,16 @@ RQ.read=(f,v)=>{
   let best=null,bn=0;
   for(const it of RQITEM){if(it[1].every(has)&&it[1].length>bn){best=it;bn=it[1].length}}
   if(best){R.item=best[0];best[1].forEach(take);if(/سقف/.test(best[0]))take('سقف')}
+  const afterJoz=i=>/^(ال)?جزء$/.test(bare(T[i-1]||''));
   if(!R.floor){
-    const oi=T.findIndex(w=>RQORD[bare(w)]);
+    const oi=T.findIndex((w,i)=>RQORD[bare(w)]&&!afterJoz(i));
     if(oi>=0){R.floor=RQORD[bare(T[oi])];T.splice(oi,1)}
   }
   if(!R.floor){
     const fi=T.findIndex(w=>/^(بدروم|جراج|ميزانين|روف|سطح|خدمات|ارضي|ارضى)$/.test(bare(w)));
     if(fi>=0){const w=bare(T[fi]);R.floor=w==='بدروم'?'البدروم':w==='جراج'?'الجراج':w==='ميزانين'?'الميزانين':(w==='روف'||w==='سطح')?'الروف':(w==='ارضي'||w==='ارضى')?'الارضي':'الخدمات';if(w==='بدروم'&&T.some(x=>/سفلي/.test(x)))R.floor='البدروم السفلي';T.splice(fi,1)}
   }
-  if(!R.floor){const di=T.findIndex(w=>/^\d+(st|nd|rd|th)?$/.test(w));if(di>=0){const n=parseInt(T[di],10);if(n>=0&&n<=20){R.floor=ordSfx(n);T.splice(di,1)}}}
+  if(!R.floor){const di=T.findIndex((w,i)=>/^\d+(st|nd|rd|th)?$/.test(w)&&!afterJoz(i));if(di>=0){const n=parseInt(T[di],10);if(n>=0&&n<=20){R.floor=ordSfx(n);T.splice(di,1)}}}
   R.extra=T.filter(w=>!/^ال$/.test(w)&&!/^(ال)?دور$/i.test(w)&&!/^(ال)?(عماره|مبنى|بلوك)$/i.test(w)).join(' ').trim();
   if(RQ.man.item!=null)R.item=RQ.man.item;
   if(RQ.man.floor!=null)R.floor=RQ.man.floor;
