@@ -63,7 +63,14 @@ body.pm{background:var(--bg)!important}body.pm::before{display:none}
 .pmd{margin-top:10px}.pmd summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-size:16px}.pmd h3{font-size:14px;color:var(--pri);margin:14px 0 6px}
 .pml{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.pmc{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin:4px 0 0 5px;font-size:13px}
 .pmr{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.6}.pmr small{color:var(--mut)}
-.nopm{-webkit-text-security:disc;text-security:disc}.nopm.show{-webkit-text-security:none}</style>
+.nopm{-webkit-text-security:disc;text-security:disc}.nopm.show{-webkit-text-security:none}.rqc{margin-top:8px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:10px;padding:8px 10px}
+.rqh{font-size:12px;color:#475569;margin-bottom:4px}
+.rql{font-size:15px;font-weight:700;line-height:1.6;background:#fff;border:1px dashed #94a3b8;border-radius:8px;padding:6px 8px;direction:rtl}
+.rqf{display:flex;gap:6px;margin-top:8px}
+.rqf label{flex:1;font-size:11px;color:#475569;margin:0}
+.rqf input{font-size:13px;padding:6px;margin-top:2px;width:100%}
+.rqw{margin-top:6px;font-size:12px;color:#b45309}
+</style>
 </head>
 <body>
 <header><button id="back" hidden>→ رجوع</button><h1 id="title">ريكوستات المواقع</h1><button id="bHist">السجل</button><button id="bSet">الأرقام</button></header>
@@ -247,7 +254,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.14 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.15 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -328,6 +335,7 @@ function editFloor(e){
   save();toast(m);show();
 }
 function formScreen(f,init,edit){
+  RQ.man={};
   const v=Object.assign({serial:nextSerial(f),date:today(),mark:f.mark0},Object.fromEntries(f.fields.filter(x=>x.kind==='text').map(x=>[x.k,(x.opts&&(st.hist.find(h=>h.id===f.id&&h.v[x.k])||{v:{}}).v[x.k])||x.def_||''])),init||{});
   let h=(edit?`<div class="card" style="border-color:#2563eb;background:#eff6ff"><b>✏️ بتعدّل طلب رقم ${esc(edit.v.serial)}</b><br><small>عدّل اللي عايزه، وبعدين مشاركة أو تحميل، والتعديل بيتحفظ في السجل.</small></div>`:'')+`<div class="card"><div class="row"><div><label>رقم الطلب</label><input id="f_serial" ${/^\d+$/.test(String(v.serial))?'type="number" inputmode="numeric"':'type="text"'} value="${v.serial}"></div><div><label>التاريخ</label><input id="f_date" type="date" value="${v.date}"></div></div>`;
   if(f.marks){h+=`<label>نوع الأعمال (العلامة السودا)</label><select id="f_mark"><option value="elec">كهرباء</option><option value="mech">ميكانيكا</option></select>`}
@@ -336,14 +344,15 @@ function formScreen(f,init,edit){
     const prev=[...new Set(st.hist.filter(x=>x.id===f.id&&x.v[fl.k]).map(x=>x.v[fl.k]))].slice(0,4);
     if(prev.length&&!fl.opts)h+=`<div class="chips" data-k="${fl.k}">`+prev.map(t=>`<button class="chip" type="button">${esc(t.replace(/\n/g,' '))}</button>`).join('')+'</div>';
   }
-  h+=`</div><div id="dupbox"></div><div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div><p class="note">رقم الطلب بيتحفظ تلقائياً بعد الإنشاء، والطلب الجاي هيكمل منه.</p>`;
+  h+=`</div><div id="rqpv"></div><div id="dupbox"></div><div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div><p class="note">رقم الطلب بيتحفظ تلقائياً بعد الإنشاء، والطلب الجاي هيكمل منه.</p>`;
   app.innerHTML=h;
   if(f.marks)$('#f_mark').value=v.mark||f.mark0;
-  const flSel=$('#f_fl')?'#f_fl':(f.id==='s1718-pour'?'#f_loc':null);let flMan=!!(init&&(init.fl||init.loc));const get=()=>{const o={serial:$('#f_serial').value.trim(),date:$('#f_date').value};if(f.marks)o.mark=$('#f_mark').value;f.fields.filter(x=>x.kind==='text').forEach(x=>o[x.k]=$('#f_'+x.k).value);return o};
+  const flSel=$('#f_fl')?'#f_fl':(f.id==='s1718-pour'?'#f_loc':null);let flMan=!!(init&&(init.fl||init.loc));const get=()=>{const o={serial:$('#f_serial').value.trim(),date:$('#f_date').value};if(f.marks)o.mark=$('#f_mark').value;f.fields.filter(x=>x.kind==='text').forEach(x=>o[x.k]=$('#f_'+x.k).value);if(o.desc!=null&&!f.id.endsWith('pour')){try{o.desc=RQ.read(f,o).line}catch(e){}}return o};
   let tm;let ck=0;const chk=async()=>{const id=++ck;try{const v=get(),L=await dupLog(f,v);if(id!==ck)return;$('#dupbox').innerHTML=dupHtml(L.concat(dupFind(f,v,$('#f_serial').value.trim())))}catch(e){}};const draw=()=>{chk();render(f,get(),$('#cv'))};
-  app.oninput=ev=>{if(ev&&ev.target&&flSel&&('#'+ev.target.id)===flSel)flMan=true;else if(!flMan&&flSel&&$('#f_desc')){const g=flGuess($('#f_desc').value);if(g)$(flSel).value=g}clearTimeout(tm);tm=setTimeout(draw,250)};
+  app.oninput=ev=>{if(ev&&ev.target&&flSel&&('#'+ev.target.id)===flSel)flMan=true;else if(!flMan&&flSel&&$('#f_desc')){const g=flGuess($('#f_desc').value);if(g)$(flSel).value=g}clearTimeout(tm);tm=setTimeout(draw,250);rqUpd()};
   document.querySelectorAll('.chips').forEach(c=>c.onclick=e=>{if(e.target.classList.contains('chip')){const k=c.dataset.k;const src=[...new Set(st.hist.filter(x=>x.id===f.id&&x.v[k]).map(x=>x.v[k]))].slice(0,4);const i=[...c.children].indexOf(e.target);$('#f_'+k).value=src[i];draw()}});
-  $('#pvb').onclick=draw;
+  const rqUpd=()=>{const box=$('#rqpv');if(!box)return;if(f.id.endsWith('pour')){box.innerHTML='';return}let R;try{const raw=$('#f_desc')?$('#f_desc').value:'';R=RQ.read(f,Object.assign(get(),{desc:raw}))}catch(e){return}box.innerHTML=RQ.html(f,R);box.querySelectorAll('input[data-rq]').forEach(inp=>{inp.oninput=()=>{RQ.man[inp.dataset.rq]=inp.value.trim();rqUpd()}});try{const bf=$('#f_bld');if(bf&&/^B(17|18)$/.test(R.bld))bf.value=R.bld}catch(e){}draw()};
+  $('#pvb').onclick=draw;rqUpd();
   const finish=async mode=>{
     const v=get();if(!v.serial||!v.date){toast('اكتب رقم الطلب والتاريخ');return}
     {const need=f.fields.filter(x=>x.kind==='text'&&!x.def_);if(need.length&&!need.some(x=>v[x.k]&&v[x.k].trim())){toast('اكتب الوصف الأول');return}}
@@ -516,7 +525,7 @@ function letterScreen(p,init){
 
 /* ---------- batch list ---------- */
 const A2L=s=>s.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-0x660).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-0x6F0);
-const KW=[['pour',/(اذن|إذن)\s*صب/],['survey',/مساحة|مساحه|بلتات|كفر\s*تسليم/],['elec',/كهرب|كابل|لوحة|اضاءة|إضاءة/],['mech',/سباك|صرف|تغذية|حريق|تكييف|ميكانيك|مواسير|طلمبات|مضخ/],['arch',/بياض|محارة|محاره|سيراميك|دهان|رخام|عزل|معماري|بلاط|جبس|نجارة\s*ابواب|الوميتال|زجاج/],['civil',/./]];
+const KW=[['pour',/(اذن|إذن)\s*صب|^صب\s/],['survey',/مساحة|مساحه|بلتات|كفر\s*تسليم/],['elec',/كهرب|كابل|لوحة|اضاءة|إضاءة/],['mech',/سباك|صرف|تغذية|حريق|تكييف|ميكانيك|مواسير|طلمبات|مضخ/],['arch',/بياض|محارة|محاره|سيراميك|دهان|رخام|عزل|معماري|بلاط|جبس|نجارة\s*ابواب|الوميتال|زجاج|قد\s*مبان|رفع\s*مبان|حوائط|طرطش|فايبر|بؤج|اوتار|أوتار|سيلر|معجون|GRC|واجه|منور/],['civil',/خرسان|خراسان|حداد|نجار|صب|قواعد|اعمدة|أعمدة|مبان|سقف|ميد|لبشة|شدات|تكسير|حفر|ردم/]];
 function guessType(t){for(const[k,r]of KW)if(r.test(t))return k}
 function projOpts(proj){const o=[];for(const f of FORMS.filter(x=>x.proj===proj)){if(f.marks){o.push({f,mark:'elec',label:'كهرباء',key:'elec'},{f,mark:'mech',label:'ميكانيكا',key:'mech'})}else o.push({f,label:f.type,key:f.id.split('-').pop()})}return o}
 const pad2=n=>String(n).padStart(2,'0');
@@ -573,12 +582,13 @@ function batchVals(o,row,serial,prefix){
     const has=k=>f.fields.some(x=>x.k===k);
     if(has('desc')){v.desc=t;v.elem=base;if(has('loc'))v.loc=fl?fl[1]:''}
     else{v.elem=bm?base.replace(bm[0],'').replace(/\s+/g,' ').trim():base;if(has('loc'))v.loc=bm?bm[0]:''}
-  }else{v.desc=(prefix&&!/^(تسليم|استلام)/.test(t)?prefix:'')+t}
+  }else{v.desc=RQ.read(f,{desc:t}).line}
   if(f.proj==='s1718'){if(isPour){v.elem='';if(f.fields.some(x=>x.k==='loc'))v.loc=row.flm?(row.fl||''):(flGuess(t)||v.loc||'')}else if(isFlForm(f))v.fl=row.flm?(row.fl||''):(flGuess(v.desc)||'5TH')}
   f.fields.filter(x=>x.kind==='text'&&v[x.k]==null).forEach(x=>v[x.k]=x.def_||'');
   return v;
 }
 function batchScreen(){
+  RQ.man={};
   const proj=st.bproj||'s1718',mode=st.bmode||'line';
   app.innerHTML=`<div class="card"><label style="margin-top:0">المشروع</label><select id="b_proj">${Object.keys(PROJ).map(p=>`<option value="${p}">${PROJ[p]}</option>`).join('')}</select>
   <label>الصق القائمة (سطر لكل طلب)</label><textarea id="b_txt" style="min-height:190px" placeholder="اذن صب سقف الدور التامن عمارة I ٣٠/١١&#10;حدادة سقف الدور الثاني عمارة B ٢٩/١١&#10;&#10;أو من غير تاريخ في كل سطر، أو تاريخ لوحده فوق مجموعة أسطر"></textarea>
@@ -607,7 +617,7 @@ function batchScreen(){
     st.bproj=$('#b_proj').value;st.bmode=$('#b_mode').value;st.bdef=$('#b_bd').value;save();
     const items=parse();if(!items.length){toast('القائمة فاضية');return}
     const opts=projOpts(st.bproj),ci=opts.findIndex(o=>o.key==='civil');
-    for(const r of items){const k=guessType(r.text),i=opts.findIndex(o=>o.key===k);r.opt=i>=0?i:Math.max(0,ci);r.bld=detBld(r.text)||st.bdef}
+    for(const r of items){const k=guessType(r.text),i=opts.findIndex(o=>o.key===k);r.opt=i>=0?i:Math.max(0,ci);r.guess=i>=0?k:'';r.bld=detBld(r.text)||st.bdef}
     batchRows(items,opts,'');
     setTimeout(()=>$('#b_out').scrollIntoView({behavior:'smooth'}),50);
   };
@@ -639,6 +649,7 @@ function pdfFromPages(pgs){
   return new Blob(parts,{type:'application/pdf'});
 }
 function batchRows(items,opts,prefix){
+  RQ.man={};
   const out=$('#b_out');let busy=false;
   const assign=()=>{items.sort((a,b)=>a.date.localeCompare(b.date)||a.i-b.i);const nx={};for(const r of items){const f=opts[r.opt].f,id=gk(f);const q=nx[id]||(nx[id]={fl:freeList(f),n:last(f)});r.serial=q.fl.length?q.fl.shift():++q.n}};
   const strip=t=>t.replace(/^[اأإ]ذن\s*صب\s*/,'').replace(/^(تسليم|استلام)\s+[اأإ]?عمال\s*/,'').trim().trim();
@@ -652,11 +663,13 @@ function batchRows(items,opts,prefix){
     $('#b_all').onchange=e=>{if(e.target.value==='')return;for(const r of items)r.opt=+e.target.value;draw()};
     const g=$('#b_g');
     items.forEach((r,idx)=>{const d=document.createElement('div');d.className='card';
-      d.innerHTML=`<div class="row"><div><label style="margin-top:0">التاريخ</label><input type="date" value="${r.date}"></div><div><label style="margin-top:0">النوع · السريال ${r.serial}${isDup(r)?' <span class="pmc" style="color:#b45309">مكرر</span>':''}</label><select>${opts.map((o,k)=>`<option value="${k}" ${k===r.opt?'selected':''}>${o.label}</option>`).join('')}</select></div></div>${hasBld(opts[r.opt].f)?`<label>العمارة</label><select class="xb"><option ${r.bld==='B17'?'selected':''}>B17</option><option ${r.bld!=='B17'?'selected':''}>B18</option></select>`:''}${opts[r.opt].f.proj==='s1718'?`<label>الدور</label><input class="xfl" value="${esc(r.flm?r.fl:(opts[r.opt].f.id.endsWith('pour')?(batchVals(opts[r.opt],r,r.serial,prefix).loc||''):(flGuess(r.text)||'5TH')))}" placeholder="مثال: الدور الثامن">`:''}<label>الوصف</label><textarea style="min-height:64px">${esc(r.text)}</textarea><div class="dupb"></div><div style="display:flex;gap:8px;margin-top:8px"><button class="secondary" style="flex:1;padding:9px">معاينة</button><button class="secondary" style="padding:9px 14px">حذف</button></div>`;
+      d.innerHTML=`<div class="row"><div><label style="margin-top:0">التاريخ</label><input type="date" value="${r.date}"></div><div><label style="margin-top:0">النوع · السريال ${r.serial}${isDup(r)?' <span class="pmc" style="color:#b45309">مكرر</span>':''}</label><select>${opts.map((o,k)=>`<option value="${k}" ${k===r.opt?'selected':''}>${o.label}</option>`).join('')}</select>${r.guess?'':'<div style="color:#b45309;font-size:12px;margin-top:4px">النوع مش واضح من الوصف – حطيته إنشائي، غيّره من القائمة لو مش كده</div>'}</div></div>${hasBld(opts[r.opt].f)?`<label>العمارة</label><select class="xb"><option ${r.bld==='B17'?'selected':''}>B17</option><option ${r.bld!=='B17'?'selected':''}>B18</option></select>`:''}${opts[r.opt].f.proj==='s1718'?`<label>الدور</label><input class="xfl" value="${esc(r.flm?r.fl:(opts[r.opt].f.id.endsWith('pour')?(batchVals(opts[r.opt],r,r.serial,prefix).loc||''):(flGuess(r.text)||'5TH')))}" placeholder="مثال: الدور الثامن">`:''}<label>الوصف</label><textarea style="min-height:64px">${esc(r.text)}</textarea><div class="rqb"></div><div class="dupb"></div><div style="display:flex;gap:8px;margin-top:8px"><button class="secondary" style="flex:1;padding:9px">معاينة</button><button class="secondary" style="padding:9px 14px">حذف</button></div>`;
       const[a,b,c]=[d.querySelector('input'),d.querySelector('select'),d.querySelector('textarea')];
       {const xb=d.querySelector('.xb');if(xb)xb.onchange=()=>{r.bld=xb.value}}
       {const xf=d.querySelector('.xfl');if(xf)xf.oninput=()=>{r.fl=xf.value.trim();r.flm=true}}
-      a.onchange=()=>{r.date=a.value||r.date;draw()};b.onchange=()=>{r.opt=+b.value;draw()};const updDup=()=>{const o=opts[r.opt],bx=d.querySelector('.dupb');if(!bx)return;try{const v=batchVals(o,r,r.serial,prefix);dupLog(o.f,v).then(L=>{bx.innerHTML=dupHtml(L.concat(dupFind(o.f,v,r.serial)))}).catch(()=>{})}catch(e){}};updDup();let dt;c.oninput=()=>{clearTimeout(dt);dt=setTimeout(updDup,400);r.text=c.value;const xf=d.querySelector('.xfl');if(xf&&!r.flm&&!opts[r.opt].f.id.endsWith('pour'))xf.value=flGuess(c.value)||'5TH'};c.onchange=()=>draw();
+      a.onchange=()=>{r.date=a.value||r.date;draw()};b.onchange=()=>{r.opt=+b.value;draw()};const updDup=()=>{const o=opts[r.opt],bx=d.querySelector('.dupb');if(!bx)return;try{const v=batchVals(o,r,r.serial,prefix);dupLog(o.f,v).then(L=>{bx.innerHTML=dupHtml(L.concat(dupFind(o.f,v,r.serial)))}).catch(()=>{})}catch(e){}};updDup();
+      const updRQ=()=>{const bx=d.querySelector('.rqb');if(!bx)return;const o=opts[r.opt];if(o.f.id.endsWith('pour')){bx.innerHTML='';return}try{const R=RQ.read(o.f,{desc:r.text});bx.innerHTML='<div class="rqh">هيتكتب في اللوج</div><div class="rql">'+esc(R.line)+'</div>'+(R.miss.length?'<div class="rqw">ناقص: '+R.miss.join(' · ')+'</div>':'')}catch(e){}};updRQ();
+      let dt;c.oninput=()=>{clearTimeout(dt);dt=setTimeout(updDup,400);r.text=c.value;const xf=d.querySelector('.xfl');if(xf&&!r.flm&&!opts[r.opt].f.id.endsWith('pour'))xf.value=flGuess(c.value)||'5TH';updRQ()};c.onchange=()=>draw();
       const bt=d.querySelectorAll('button');
       bt[0].onclick=async()=>{const o=opts[r.opt];const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:20;overflow:auto;padding:12px';ov.innerHTML='<button class="secondary" style="position:sticky;top:0;margin-bottom:8px;width:100%">إغلاق</button><div class="pv"><canvas></canvas></div>';document.body.appendChild(ov);ov.querySelector('button').onclick=()=>ov.remove();await render(o.f,batchVals(o,r,r.serial,prefix),ov.querySelector('canvas'))};
       bt[1].onclick=()=>{items.splice(idx,1);if(!items.length)out.innerHTML='';else draw()};
@@ -697,17 +710,111 @@ function pmGuess(n){n=n.toLowerCase();if(/17\s*[,،&-]\s*18/.test(n))return's171
 const xu=s=>s.replace(/&#x([0-9a-fA-F]+);/g,(m,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(m,d)=>String.fromCodePoint(+d)).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
 const colN=a=>{let n=0;for(const c of a)n=n*26+c.charCodeAt(0)-64;return n-1};
 const cl=s=>String(s).replace(/\s+/g,' ').trim();
+const RQPFX=/^(?:تسليم|استلام)(?:\s+(?:ال)?[اأإ]?عمال)?(?=[\s:：-]|$)[\s:：-]*/;
 const fixPre=(f,t)=>{
   t=cl(t||'');if(!t)return t;
-  const REQ=/^(?:تسليم|استلام)\s+[اأإ]?عمال\s*/,POUR=/^[اأإ]ذن\s*صب\s*/;
+  const REQ=/^(?:تسليم|استلام)(?:\s+[اأإ]?عمال)?(?=\s|$)\s*/,POUR=/^[اأإ]ذن\s*صب\s*/;
   if(f.id.endsWith('pour')){
     let g=0;while(g++<8&&POUR.test(t))t=cl(t.replace(POUR,''));
     if(/^صب\s+/.test(t))t=cl(t.replace(/^صب\s+/,''));
     return'اذن صب'+(t?' '+t:'');
   }
-  let g=0;while(g++<8&&REQ.test(t))t=cl(t.replace(REQ,''));
-  return(f.proj==='m37'?'استلام اعمال':'تسليم اعمال')+(t?' '+t:'');
+  const m0=RQPFX.exec(t);
+  if(m0){
+    let rest=t.slice(m0[0].length),g=0;while(g++<8&&RQPFX.test(rest))rest=rest.replace(RQPFX,'');
+    const pre=m0[0].replace(/[\s:：-]+$/,'');
+    return cl(pre+(rest?' '+rest:''));
+  }
+  return(f.proj==='m37'?'استلام اعمال':'تسليم اعمال')+' '+t;
 };
+/* ===== RQ: يقرا الريكوست من الكلام الحر ويكتبه بستايل اللوج ===== */
+const RQN=s=>cl(String(s||'')).replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[\u064b-\u0652\u0640]/g,'')
+  .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const RQORD={'اول':'الاول','اولي':'الاول','ثاني':'الثاني','تاني':'الثاني','ثالث':'الثالث','تالت':'الثالث','رابع':'الرابع','خامس':'الخامس','سادس':'السادس','سابع':'السابع','ثامن':'الثامن','تامن':'الثامن','تاسع':'التاسع','عاشر':'العاشر','حادي عشر':'الحادي عشر','حدي عشر':'الحادي عشر','ثاني عشر':'الثاني عشر'};
+const RQITEM=[
+ ['نجارة وحدادة اعمدة',['نجار','حداد','اعمد']],['نجارة وحدادة سقف',['نجار','حداد','سقف']],['نجارة وحدادة قواعد',['نجار','حداد','قواعد']],['نجارة وحدادة بلاطة',['نجار','حداد','بلاط']],
+ ['قد مباني',['قد','مبان']],['رفع مباني',['رفع','مبان']],['تجهيز مباني',['تجهيز','مبان']],['مباني',['مبان']],
+ ['نجارة اعمدة',['نجار','اعمد']],['حدادة اعمدة',['حداد','اعمد']],['نجارة سقف',['نجار','سقف']],['حدادة سقف',['حداد','سقف']],
+ ['نجارة قواعد',['نجار','قواعد']],['حدادة قواعد',['حداد','قواعد']],['نجارة بلاطة',['نجار','بلاط']],['حدادة بلاطة',['حداد','بلاط']],
+ ['تاسيس كهرباء سقف',['تاسيس','كهرب']],['كهرباء سقف',['كهرب','سقف']],['كهرباء',['كهرب']],
+ ['علب ومواسير وشدادات',['علب','مواسير']],['علب ومواسير وشدادات',['علب']],['صرف التكييف',['صرف','تكييف']],['تاسيس صرف',['صرف']],['تاسيس تغذية',['تغذي']],
+ ['ملو محارة',['ملو','محار']],['محارة',['محار']],['معجون',['معجون']],['دهان سيلر',['دهان','سيلر']],['دهان مادة',['دهان','ماده']],['دهان سيلر',['سيلر']],['دهان مادة',['ماده']],['دهانات GRC',['دهان','grc']],['دهانات',['دهان']],
+ ['معالجة GRC',['معالج','grc']],['تركيب GRC',['تركيب','grc']],
+ ['طرطشة وفايبر',['طرطش','فايبر']],['طرطشة',['طرطش']],['بؤج واوتار',['بؤج','اوتار']],['بؤج',['بؤج']],
+ ['اختبار عزل',['اختبار','عزل']],['عزل وجه اول',['عزل','اول']],['عزل وجه ثاني',['عزل','ثاني']],['عزل',['عزل']]
+];
+const RQSTOP=new Set(['استلام','تسليم','اعمال','عمل','اذن','صب','في','فى','علي','على','مع','و','او','من','الى','ده','دي','دور','عماره','مبنى','بلوك','رقم','شقه','جزء','الجزء','ناحيه','سكني','تجاري','ال','جزءاول','الاولي']);
+const RQ={man:{}};
+RQ.need=f=>{const k=f.id.slice(f.proj.length+1);
+  const bld=f.proj==='s22'||(f.proj==='jac'&&['arch','elec','mech'].includes(k));
+  const floor=(f.proj==='jac'&&k==='arch')||f.proj==='s1718'||(f.proj==='m37'&&k!=='pour')||(f.proj==='s22'&&k==='arch');
+  return{floor,bld}};
+RQ.read=(f,v)=>{
+  const raw=cl(v.desc||'');
+  let s=RQN(raw);{let g=0;while(g++<8&&RQPFX.test(s))s=cl(s.replace(RQPFX,''))}
+  s=s.replace(/^[اأإ]ذن\s*صب\s*/,'').replace(/^صب\s+/,'');
+  const pm0=/^(تسليم|استلام)\s*[اأإ]?عمال/.exec(RQN(raw));
+  const R={pre:pm0?pm0[1]+' اعمال':'',raw:raw,item:'',floor:'',bld:'',apt:'',sak:'',extra:'',miss:[],pour:f.id.endsWith('pour')};
+  let m;
+  m=/شقه\s*(?:رقم)?\s*\(?\s*([0-9][0-9\s,\-و]*)\)?/.exec(s);
+  if(m){R.apt=cl(m[1]).replace(/[\s,]+/g,'-').replace(/-+$/,'');s=cl(s.replace(m[0],' '))}
+  m=/[Bb]\s*-?\s*(17|18)(?![0-9])/.exec(s);
+  if(m){R.bld='B'+m[1];s=cl(s.replace(m[0],' '))}
+  if(!R.bld&&(m=/(?:عمار[هة]|مبنى|بلوك)\s*\(?\s*([A-Za-z]{1,2}[0-9]*)\s*\)?(?![0-9])/.exec(s))){R.bld=m[1].toUpperCase();s=cl(s.replace(m[0],' '))}
+  if(!R.bld&&(m=/(?:زون|[Zz])\s*\(?\s*([1-9])\s*\)?/.exec(s))){R.bld='Z'+m[1];s=cl(s.replace(m[0],' '))}
+  m=/(?:ال)?دور\s*(?:ال)?\s*(حادي\s*عشر|ثاني\s*عشر|اول|اولي|ثاني|تاني|ثالث|تالت|رابع|خامس|سادس|سابع|ثامن|تامن|تاسع|عاشر)(?=\s|$)/.exec(s);
+  if(m){R.floor=RQORD[cl(m[1])]||'';s=cl(s.replace(m[0],' '))}
+  if(/(^|\s)سكني(\s|$)/.test(s)){R.sak='سكني';s=cl(s.replace(/(^|\s)سكني(\s|$)/g,' '))}
+  let T=s.split(/\s+/).filter(Boolean);
+  const bare=w=>w.replace(/^ال(?=.{2,})/,'').replace(/^و(?=.{3,})/,'');
+  const has=n=>T.some(w=>bare(w).toLowerCase().startsWith(n));
+  const take=n=>{const i=T.findIndex(w=>bare(w).toLowerCase().startsWith(n));if(i<0)return'';return T.splice(i,1)[0]};
+  let best=null,bn=0;
+  for(const it of RQITEM){if(it[1].every(has)&&it[1].length>bn){best=it;bn=it[1].length}}
+  if(best){R.item=best[0];best[1].forEach(take);if(/سقف/.test(best[0]))take('سقف')}
+  if(!R.floor){
+    const oi=T.findIndex(w=>RQORD[bare(w)]);
+    if(oi>=0){R.floor=RQORD[bare(T[oi])];T.splice(oi,1)}
+  }
+  if(!R.floor){
+    const fi=T.findIndex(w=>/^(بدروم|جراج|ميزانين|روف|سطح|خدمات|ارضي|ارضى)$/.test(bare(w)));
+    if(fi>=0){const w=bare(T[fi]);R.floor=w==='بدروم'?'البدروم':w==='جراج'?'الجراج':w==='ميزانين'?'الميزانين':(w==='روف'||w==='سطح')?'الروف':(w==='ارضي'||w==='ارضى')?'الارضي':'الخدمات';if(w==='بدروم'&&T.some(x=>/سفلي/.test(x)))R.floor='البدروم السفلي';T.splice(fi,1)}
+  }
+  if(!R.floor){const di=T.findIndex(w=>/^\d+(st|nd|rd|th)?$/.test(w));if(di>=0){const n=parseInt(T[di],10);if(n>=0&&n<=20){R.floor=ordSfx(n);T.splice(di,1)}}}
+  R.extra=T.filter(w=>!/^ال$/.test(w)&&!/^(ال)?دور$/i.test(w)&&!/^(ال)?(عماره|مبنى|بلوك)$/i.test(w)).join(' ').trim();
+  if(RQ.man.item!=null)R.item=RQ.man.item;
+  if(RQ.man.floor!=null)R.floor=RQ.man.floor;
+  if(RQ.man.bld!=null)R.bld=RQ.man.bld;
+  const nd=RQ.need(f);
+  if(!R.item)R.miss.push('البند');
+  if(nd.floor&&!R.floor)R.miss.push('الدور');
+  if(nd.bld&&!R.bld)R.miss.push(f.proj==='s22'?'الزون':'العمارة');
+  R.line=RQ.line(f,R);
+  return R;
+};
+RQ.line=(f,R)=>{
+  if(!R.item)return fixPre(f,cl(R.raw||''));
+  const parts=[];
+  const fl=R.floor?(/^(البدروم|الجراج|الميزانين|الروف|الخدمات)/.test(R.floor)?R.floor:'الدور '+R.floor):'';
+  if(R.apt)parts.push('شقة رقم ('+R.apt+')');
+  if(fl)parts.push(fl);
+  if(R.sak)parts.push(R.sak);
+  if(R.bld){if(f.proj==='s22'&&/^Z\d$/.test(R.bld))parts.push(R.bld);else if(f.proj!=='s1718')parts.push('عمارة ('+R.bld+')')}
+  const tail=[R.item].concat(parts);if(R.extra)tail.push(R.extra);
+  const body=cl(tail.filter(Boolean).join(' '));
+  return fixPre(f,body?((R.pre?R.pre+' ':'')+body):cl(R.raw));
+};
+RQ.html=(f,R)=>{
+  let h='<div class="rqc"><div class="rqh">هيتكتب في اللوج كده</div><div class="rql">'+esc(R.line)+'</div><div class="rqf">'
+   +`<label>البند<input data-rq="item" value="${esc(R.item)}" placeholder="—"></label>`
+   +`<label>${f.proj==='s22'?'الزون':'العمارة'}<input data-rq="bld" value="${esc(R.bld)}" placeholder="—"></label>`
+   +`<label>الدور<input data-rq="floor" value="${esc(R.floor)}" placeholder="—"></label></div>`;
+  if(R.miss.length)h+='<div class="rqw">ناقص: '+R.miss.join(' · ')+' — سيبته فاضي ومش هخترعه.</div>';
+  else if(!R.item)h+='<div class="rqw">مش لاقي البند في قايمة اللوج — السطر بيتكتب زي ما انت كتبته.</div>';
+  h+='</div>';
+  return h;
+};
+
 const iso=v=>{if(typeof v==='number'&&v>20000)return new Date(Date.UTC(1899,11,30)+v*864e5).toISOString().slice(0,10);const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(v||''));return m?m[0]:''};
 async function xlsxRead(buf){
   const z=await JSZip.loadAsync(buf),rd=async p=>{const f=z.file(p);return f?f.async('string'):''};
@@ -947,7 +1054,7 @@ function exApply(x,e,ss,code){
     if(!exBlank(row.t)){const mx=Math.max(...body.filter(q=>!exBlank(q.t)).map(q=>(+exNU(q.t,ss)||0)));return{x,ok:false,exists:true,msg:'رقم '+n+' موجود في اللوج وعليه بيانات (آخر رقم في اللوج '+mx+')'}}
     return{x:x.replace(row.t,()=>exRowXml(row.t,tp.t,row.r,vals,keep)),ok:true,last:row.r,name};
   }
-  const mk=r=>exRowXml('',tp.t,r,vals,keep),nr=tp.r+1,ex=R.find(q=>q.r===nr),eb=R.find(q=>q.r>tp.r&&exBlank(q.t)&&exNU(q.t,ss)==null);
+  const mk=r=>exRowXml('',tp.t,r,vals,keep),nr=tp.r+1,ex=R.find(q=>q.r===nr),mxn=Math.max(0,...body.filter(q=>!exBlank(q.t)).map(q=>+exNU(q.t,ss)||0)),eb=R.find(q=>q.r>tp.r&&exBlank(q.t)&&(()=>{const nu=exNU(q.t,ss);if(nu!=null&&!(typeof nu==='number'&&nu>mxn))return false;return exCellsOf(q.t).every(c=>c.c===hd.H['NU']||!/<(v|is)>/.test(c.x)||/<f[ >]/.test(c.x))})());
   if(eb)return{x:x.replace(eb.t,()=>exRowXml(eb.t,tp.t,eb.r,vals,keep)),ok:true,last:eb.r,name};
   if(!ex){const nx=R.find(q=>q.r>nr);return{x:nx?x.replace(nx.t,()=>mk(nr)+nx.t):x.replace('</sheetData>',()=>mk(nr)+'</sheetData>'),ok:true,last:nr,name}}
   const e2=Math.max(...R.map(q=>q.r))+1;return{x:x.replace('</sheetData>',()=>mk(e2)+'</sheetData>'),ok:true,last:e2,name};
@@ -1063,7 +1170,7 @@ async function logSyncPull(){
     try{
       const d=await pmGetDec('data-'+p+'.enc',pwOk,'');
       if(!d||d.p!==p||!d.xlsx)continue;
-      await idb('readwrite',p,unb64(d.xlsx).buffer);
+      const bb=unb64(d.xlsx).buffer;await idb('readwrite',p,bb);try{applyLogMax(p,await logMax(bb))}catch(e){}
       if(d.pm)st.pm[p]=d.pm;
       st.lts[p]=d.ts||rts;R.pulled.push(PMP[p]||p);
     }catch(e){
@@ -1265,6 +1372,7 @@ function pmEx(){
     const mine=all.filter(e=>e.p===p);
     const buf=await idb('readonly',p).catch(()=>null);
     if(!buf){app.innerHTML=head+`<p class="note">ارفع ملف لوج ${PROJ[p]} الأول من لوحة المدير (رفع / تحديث ملفات اللوج). ده الملف اللي هيتعدّل.</p>`;bind();return}
+    try{applyLogMax(p,await logMax(buf))}catch(e){}
     if(!mine.length){app.innerHTML=head+'<p class="note">مفيش ريكوستات جديدة للتصدير في المشروع ده. أي ريكوست تعمله من التطبيق هيظهر هنا.</p>';bind();return}
     let V={},dry;
     try{V=await exVocab(buf);dry=await exportLog(buf,mine.map(e=>Object.assign({},e)),true)}catch(err){app.innerHTML=head+'<p class="note">مقدرتش أقرا ملف اللوج: '+esc(err.message||'')+'</p>';bind();return}
@@ -1275,7 +1383,7 @@ function pmEx(){
     if(!items.length){app.innerHTML=h;bind();const b=$('#exI');if(b)b.onclick=()=>{have.forEach(e=>st.exp[e.k]=Date.now());save();show()};return}
     for(const e of items){
       const vs=V[e.sheet],vt=vs&&(vs[e.tag]||vs['*']),inf=exInfer(e.desc||'',vt),lf=e.cpr&&e.p==='s1718';
-      e.act=inf.act;if(e.p==='s1718'){e.loc=e.bl||inf.loc;e.floor=e.fl||(lf?e.fm:'')||inf.floor}else{e.loc=e.fm||inf.loc;e.floor=inf.floor}e.hasF=!!(vs&&vs.hasF);exFix(e,inf);if(e.p==='m37')ex37(e,vt);e.nm=(dm[e.k]&&dm[e.k].name)||'';
+      e.act=inf.act;if(e.p==='s1718'){e.loc=e.bl||inf.loc;e.floor=e.fl||(lf?e.fm:'')||inf.floor}else{e.loc=e.fm||inf.loc;e.floor=inf.floor}e.hasF=!!(vs&&vs.hasF);exFix(e,inf);if(e.p==='s22'&&/(?:واجه|وجه)[ةه]?\s*رقم|منور\s*رقم/.test(e.desc||'')){e.floor=/منور/.test(e.desc)?'المناور':'الوجهات'}if(e.p==='m37')ex37(e,vt);e.nm=(dm[e.k]&&dm[e.k].name)||'';
     }
     h+=items.map(e=>`<div class="card exr"><b>${esc((FORMS.find(f=>f.id===e.id)||{}).type||'')} #${esc(e.serial)}</b> <small>${fmtDate(e.date)}</small><div class="pmr">${esc(e.desc||'')}</div><small>${esc(e.nm)}</small><div class="row"><div><label>النشاط</label><input class="xa" value="${esc(e.act)}"></div><div><label>المكان</label><input class="xl" value="${esc(e.loc)}"></div></div>${e.hasF?`<label>الدور</label><input class="xf" value="${esc(e.floor)}">`:''}</div>`).join('')+`<p class="note">راجع النشاط والمكان لكل ريكوست (اتستنتجوا من الوصف) وعدّلهم لو محتاج. الرقم والوصف والتاريخ والـ NAME بيتكتبوا تلقائي.</p><div class="actions"><button class="primary full" id="exS">مشاركة اللوج محدّث</button><button class="secondary" id="exD">تنزيل</button></div>`;
     app.innerHTML=h;bind();
