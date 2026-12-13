@@ -254,7 +254,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.20 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.23 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -323,13 +323,24 @@ function dupParse(f,text,cur){
   return o;
 }
 const dupBd=x=>String(x||'').toUpperCase().replace(/[()\[\]\s]/g,'');
-const dupWorks=t=>cl(String(t||'').split(/\s+/).filter(w=>{const n=RQN(w).replace(/[()]/g,'');if(!n)return false;
-  const s=n.replace(/^ال(?=.{2,})/,'');if(FLMAP[s]!=null)return false;if(/^\d+(st|nd|rd|th)$/i.test(n))return false;
-  if(DFLW[s.toLowerCase()])return false;if(/^b[123]$/i.test(n))return false;return true}).join(' '));
+const dupWorks=t=>{const w=String(t||'').split(/\s+/).filter(Boolean),out=[],seen=new Set();
+  for(let i=0;i<w.length;i++){
+    const n=RQN(w[i]).replace(/[()]/g,'');if(!n)continue;
+    const s=n.replace(/^ال(?=.{2,})/,'');
+    if(/^جزء$/.test(s)){const nx=RQN(w[i+1]||'').replace(/^ال(?=.{2,})/,'');if(nx&&(FLMAP[nx]!=null||/^\d+(st|nd|rd|th)?$/i.test(nx)))i++;continue}
+    if(FLMAP[s]!=null)continue;if(/^\d+(st|nd|rd|th)$/i.test(n))continue;
+    if(DFLW[s.toLowerCase()])continue;if(/^b[123]$/i.test(n))continue;
+    if(seen.has(s))continue;seen.add(s);out.push(w[i]);
+  }
+  return cl(out.join(' '))};
+const dupZone=t=>{const m=/(?:زون|z)\s*\(?\s*([1-9])\s*\)?/i.exec(dnorm(t||''));return m?'Z'+m[1]:''};
 function dupKeyOf(f,v,text,cur){
   const t=text!=null?text:(v?[v.desc,v.elem,v.loc,v.bld].filter(Boolean).join(' '):'');
   const R=dupParse(f,t,cur);
-  return{it:RQN(cl(R.item||dupWorks(R.extra)||'')),fl:dupFloorOf(t),bl:dupBd(R.bld),ap:RQN(cl(R.apt||''))};
+  const b=dupBd(R.bld);
+  let bl=b;
+  if(f.proj==='s22'){const z=dupZone(t),lt=(/^Z\d$/.test(b)||/^\d+$/.test(b))?'':b;bl=[z||(/^Z\d$/.test(b)?b:''),lt].filter(Boolean).join('/')}
+  return{it:RQN(cl(R.item||dupWorks(R.extra)||'')),fl:dupFloorOf(t),bl,ap:RQN(cl(R.apt||''))};
 }
 const dupCarriesBld=f=>{try{return !!(RQ.need(f).bld||f.fields.some(x=>x.k==='bld'))}catch(e){return false}};
 function dupSame(f,a,b){
@@ -345,7 +356,7 @@ async function dupLog(f,v){
   const rows=await logRows(f.proj);
   for(const r of rows){
     if(t&&r.sheet!==t.sheet)continue;
-    if(t&&r.trade&&t.tag&&r.trade!==t.tag)continue;
+    if(t&&t.tag!=='CPR'&&r.trade&&t.tag&&r.trade!==t.tag)continue;
     if(dupSame(f,cur,dupKeyOf(f,null,r.text)))out.push({src:'log',serial:r.serial,date:r.date,text:r.text})
   }
   return out;
