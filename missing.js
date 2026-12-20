@@ -510,8 +510,28 @@ MQ.pdf=async(p,items,cfg,flt)=>{
  const nm='missing-'+p+(flt&&flt.g?'-'+({'إنشائي':'civil','معماري':'arch','كهرباء':'elec','ميكانيكا':'mech'}[flt.g]||''):'')+'-'+today()+'.pdf';
  return new File([pdf],nm,{type:'application/pdf'});
 };
+MQ.dlFiles=async fs=>{
+ for(const f of fs){
+  if(window.showSaveFilePicker){try{const h=await showSaveFilePicker({suggestedName:f.name,id:'req-pdf',types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]});const w=await h.createWritable();await w.write(f);await w.close();continue}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);await new Promise(r=>setTimeout(r,400))}
+};
+MQ.printFiles=async fs=>{
+ for(const f of fs){
+  const u=URL.createObjectURL(f);
+  const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  fr.src=u;document.body.appendChild(fr);
+  await new Promise(r=>{fr.onload=r;setTimeout(r,3000)});
+  try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){window.open(u,'_blank')}
+  setTimeout(()=>{fr.remove();URL.revokeObjectURL(u)},120000);
+  await new Promise(r=>setTimeout(r,800))}
+};
 MQ.deliverPdf=async fs=>{
  if(!fs.length){toast('مفيش ناقص');return}
- if(navigator.canShare&&navigator.canShare({files:fs})){try{await navigator.share({files:fs,title:fs[0].name});return}catch(e){if(e.name==='AbortError')return}}
- for(const f of fs){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);await new Promise(r=>setTimeout(r,400))}
+ const share=async()=>{if(navigator.canShare&&navigator.canShare({files:fs})){try{await navigator.share({files:fs,title:fs[0].name});return}catch(e){if(e.name==='AbortError')return}}await MQ.dlFiles(fs)};
+ const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99999;display:flex;align-items:center;justify-content:center;direction:rtl';
+ const bx=document.createElement('div');bx.style.cssText='background:#fff;color:#000;border-radius:14px;padding:16px;width:260px;display:flex;flex-direction:column;gap:8px;font-family:inherit';
+ bx.innerHTML='<div style="font-weight:700;text-align:center;margin-bottom:4px">الناقص جاهز ('+fs.length+' ملف)</div>';
+ const mk=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='padding:11px;border-radius:10px;border:1px solid #ccc;background:#f3f6f8;font:inherit;font-size:15px';b.onclick=async()=>{ov.remove();await fn()};bx.appendChild(b)};
+ mk('مشاركة',share);mk('تحميل PDF',()=>MQ.dlFiles(fs));mk('طباعة',()=>MQ.printFiles(fs));mk('إلغاء',async()=>{});
+ ov.onclick=e=>{if(e.target===ov)ov.remove()};ov.appendChild(bx);document.body.appendChild(ov);
 };
