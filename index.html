@@ -222,13 +222,35 @@ function pdfNameAlt(f,v){
   const parts=[fnClean(v.serial),fnClean(pdfTypeAr(f,v)),fnClean(v.bld||(bm&&bm[1]&&bm[1].toUpperCase())),flAr(v.fl||v.loc)].filter(Boolean);
   return parts.join(' - ')+'.pdf';
 }
+const canPick=()=>typeof window.showSaveFilePicker==='function'&&window.isSecureContext;
+async function pickSave(name,mime,ext,id){
+  if(!canPick())return undefined;
+  try{return await window.showSaveFilePicker({suggestedName:name,id:id,types:[{description:ext==='.pdf'?'PDF':'Excel',accept:{[mime]:[ext]}}]})}
+  catch(e){if(e&&e.name==='AbortError')return null;return undefined}
+}
+async function writeTo(h,blob){const w=await h.createWritable();await w.write(blob);await w.close()}
+function printImg(url,w,h){
+  return new Promise(res=>{
+    const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(fr);const d=fr.contentWindow.document;
+    d.open();d.write('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:'+w+'pt '+h+'pt;margin:0}html,body{margin:0;padding:0}img{display:block;width:'+w+'pt;height:'+h+'pt}</style></head><body><img id="i" src="'+url+'"></body></html>');d.close();
+    const im=d.getElementById('i');
+    const go=()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){toast('الطباعة مش متاحة هنا – استخدم تحميل PDF')}setTimeout(()=>{fr.remove()},60000);res(true)};
+    if(im.complete)go();else{im.onload=go;im.onerror=()=>{fr.remove();toast('مقدرتش أجهّز الصفحة للطباعة');res(false)}}
+  });
+}
+async function printForm(f,v){const cv=document.createElement('canvas');await render(f,v,cv);return printImg(cv.toDataURL('image/jpeg',.93),f.w,f.h)}
 async function deliver(f,v,mode){
+  if(mode==='print')return printForm(f,v);
+  let ph;
+  if(mode==='dl'){ph=await pickSave(pdfName(f,v,false),'application/pdf','.pdf','req-pdf');if(ph===null)return false}
   const blob=await makePdf(f,v);
   const canSh=mode==='share'&&canShareFiles(),name=pdfName(f,v,canSh);
   const file=new File([blob],name,{type:'application/pdf'});
   if(mode==='share'&&navigator.canShare&&navigator.canShare({files:[file]})){
     try{await navigator.share({files:[file],title:name});return true}catch(e){if(e.name==='AbortError')return false}
   }
+  if(ph){try{await writeTo(ph,blob);toast('اتحفظ');return true}catch(e){}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),20000);return true;
 }
@@ -254,7 +276,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.24 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.25 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -429,7 +451,7 @@ function formScreen(f,init,edit){
     const prev=[...new Set(st.hist.filter(x=>x.id===f.id&&x.v[fl.k]).map(x=>x.v[fl.k]))].slice(0,4);
     if(prev.length&&!fl.opts)h+=`<div class="chips" data-k="${fl.k}">`+prev.map(t=>`<button class="chip" type="button">${esc(t.replace(/\n/g,' '))}</button>`).join('')+'</div>';
   }
-  h+=`</div><div id="rqpv"></div><div id="dupbox"></div><div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div><p class="note">رقم الطلب بيتحفظ تلقائياً بعد الإنشاء، والطلب الجاي هيكمل منه.</p>`;
+  h+=`</div><div id="rqpv"></div><div id="dupbox"></div><div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="prt">طباعة</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div><p class="note">رقم الطلب بيتحفظ تلقائياً بعد الإنشاء، والطلب الجاي هيكمل منه.</p>`;
   app.innerHTML=h;
   if(f.marks)$('#f_mark').value=v.mark||f.mark0;
   const flSel=$('#f_fl')?'#f_fl':(f.id==='s1718-pour'?'#f_loc':null);let flMan=!!(init&&(init.fl||init.loc));const get=()=>{const o={serial:$('#f_serial').value.trim(),date:$('#f_date').value};if(f.marks)o.mark=$('#f_mark').value;f.fields.filter(x=>x.kind==='text').forEach(x=>o[x.k]=$('#f_'+x.k).value);if(o.desc!=null&&!f.id.endsWith('pour')){try{o.desc=RQ.read(f,o).line}catch(e){}}return o};
@@ -454,7 +476,7 @@ function formScreen(f,init,edit){
     st.hist.unshift({id:f.id,v,ts:Date.now()});st.hist=st.hist.slice(0,300);save();
     {const nx=nextSerial(f);toast('تم – الطلب الجاي رقم '+nx);$('#f_serial').value=nx}
   };
-  $('#share').onclick=()=>finish('share');$('#dl').onclick=()=>finish('dl');
+  $('#share').onclick=()=>finish('share');$('#dl').onclick=()=>finish('dl');$('#prt').onclick=()=>finish('print');
   draw();
 }
 function history(){
@@ -593,19 +615,24 @@ function letterScreen(p,init){
   <label>السادة</label><input id="l_to" value="${esc(v.to)}"><label>عناية (اختياري)</label><input id="l_att" value="${esc(v.att)}">
   ${LT[p.tpl].style==='T'&&p.kind!=='num'?`<label>المشروع</label><input id="l_proj" value="${esc(v.proj)}">`:''}
   <label>الموضوع</label><textarea id="l_subj" style="min-height:64px">${esc(v.subj)}</textarea><label>نص الخطاب</label><textarea id="l_body" style="min-height:150px">${esc(v.body)}</textarea></div>
-  <div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div>
+  <div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="prt">طباعة</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div>
   <p class="note">الترويسة والتحية والختام والتوقيع ثابتة. اللي بيتغير: الـ Ref (السريال والشهر.السنة)، والتاريخ، والمحتوى.</p>`;
   const g=id=>{const e=$('#'+id);return e?e.value:''};
   const get=()=>({serial:g('l_serial').trim(),date:g('l_date'),to:g('l_to').trim(),att:g('l_att').trim(),proj:LT[p.tpl].style==='T'&&p.kind!=='num'?g('l_proj').trim():'',subj:g('l_subj').trim(),body:g('l_body').trim()});
   let tm;const draw=()=>{const v=get();$('#l_ref').textContent=refText(p,v.serial||0,v.date||today());renderLetter(p,v,$('#cv'))};
   app.oninput=()=>{clearTimeout(tm);tm=setTimeout(draw,300)};$('#pvb').onclick=draw;
   const fin=async mode=>{const v=get();if(!v.serial||!v.date||!v.subj){toast('اكتب السريال والتاريخ والموضوع');return}
-    const blob=await makeLetterPdf(p,v);const name=(v.subj.replace(/\s+/g,' ').slice(0,90)+'.pdf').replace(/[\\/:*?"<>|]/g,'-');
-    const file=new File([blob],name,{type:'application/pdf'});let done=false;
-    if(mode==='share'&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});done=true}catch(e){if(e.name==='AbortError')return}}
+    const name=(v.subj.replace(/\s+/g,' ').slice(0,90)+'.pdf').replace(/[\\/:*?"<>|]/g,'-');
+    let ph;if(mode==='dl'){ph=await pickSave(name,'application/pdf','.pdf','req-pdf');if(ph===null)return}
+    if(mode==='print'){const cv=document.createElement('canvas');await renderLetter(p,v,cv);if(!await printImg(cv.toDataURL('image/jpeg',.93),595.32,841.92))return}
+    const blob=mode==='print'?null:await makeLetterPdf(p,v);
+    let done=mode==='print';
+    if(!done&&ph){try{await writeTo(ph,blob);done=true;toast('اتحفظ')}catch(e){}}
+    const file=blob?new File([blob],name,{type:'application/pdf'}):null;
+    if(!done&&mode==='share'&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});done=true}catch(e){if(e.name==='AbortError')return}}
     if(!done){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
     p.last=Math.max(+v.serial,0);save();toast('تم – التالي '+(p.last+1));$('#l_serial').value=p.last+1;draw()};
-  $('#share').onclick=()=>fin('share');$('#dl').onclick=()=>fin('dl');draw();
+  $('#share').onclick=()=>fin('share');$('#dl').onclick=()=>fin('dl');$('#prt').onclick=()=>fin('print');draw();
 }
 
 /* ---------- batch list ---------- */
@@ -1452,7 +1479,10 @@ function pmProject(k){
 
 /* ===== شاشة تصدير اللوج ===== */
 if(!st.exp)st.exp={};
-async function exDeliver(file,share){
+async function exDeliver(file,share,ph){
+  if(!share&&ph===undefined)ph=await pickSave(file.name,file.type,'.xlsx','req-log');
+  if(ph===null)return false;
+  if(ph){try{await writeTo(ph,file);toast('اتحفظ');return true}catch(e){}}
   if(share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:file.name});return true}catch(e){if(e.name==='AbortError')return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);return true}
 function pmEx(){
@@ -1485,11 +1515,12 @@ function pmEx(){
     app.innerHTML=h;bind();
     {const b=$('#exI');if(b)b.onclick=()=>{have.forEach(e=>st.exp[e.k]=Date.now());save();show()}}
     const run=async share=>{
+      let ph;if(!share){ph=await pickSave((st.pm[p]&&st.pm[p].file)||EXFILE[p],'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.xlsx','req-log');if(ph===null)return}
       app.querySelectorAll('.exr').forEach((c,i)=>{items[i].act=c.querySelector('.xa').value.trim();items[i].loc=c.querySelector('.xl').value.trim();const f=c.querySelector('.xf');items[i].floor=f?f.value.trim():''});
       try{toast('بجهّز الملف...');const r=await exportLog(buf,items),name=(st.pm[p]&&st.pm[p].file)||EXFILE[p];
         const ok=r.res.filter(x=>x.ok),bad=r.res.filter(x=>!x.ok);if(!ok.length){pmEx.msg='<b>مفيش حاجة اتضافت</b><br>'+bad.map(x=>esc(x.msg)).join('<br>');show();return}
         const file=new File([r.buf],name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-        if(!await exDeliver(file,share))return;
+        if(!await exDeliver(file,share,ph))return;
         await idb('readwrite',p,r.buf);ok.forEach(x=>st.exp[x.e.k]=Date.now());
         try{const q=await pmParseFile(r.buf);st.pm[p]={ts:Date.now(),file:name,sheets:q.sheets,skipped:q.skipped}}catch(e){}
         save();pmEx.msg='<b>اتضاف '+ok.length+' ريكوست للوج</b>'+(bad.length?'<br><span class="wa">'+bad.map(x=>esc(x.msg)).join('<br>')+'</span>':'');show();

@@ -4,7 +4,7 @@ FN:{'الجراج':'الجراج','GR':'الأرضي','1ST':'الأول','2ND':'
 ord:i=>i+({1:'ST',2:'ND',3:'RD'}[i]||'TH'),
 NAMES:{s22:'صواري – قطعة 22',jac:'جكرندا',s1718:'صواري – قطعة 17 و 18',m37:'مروج – قطعة 37',s35:'صواري – قطعة 35 (النادي)',m40:'مروج – قطعة 40 (النادي)'},
 PROJ:['s22','jac','s1718','m37','s35','m40'],
-CLUBS:{s35:1,m40:1},NODRAFT:{m37:1,s35:1,m40:1}
+CLUBS:{s35:1,m40:1},NODRAFT:{s35:1,m40:1}
 };
 MQ.ALLF=['PODIUM','الجراج','البدروم','الميزانين','GR',...Array.from({length:13},(_,i)=>MQ.ord(i+1)),'الخدمات'];
 MQ.fidx=f=>{const i=MQ.ALLF.indexOf(f);return f==='واجهات'?100:f==='مناور'?101:i<0?99:i};
@@ -184,6 +184,7 @@ MQ.WORD={'نجارة الأعمدة':'تسليم اعمال نجارة اعمد�
 MQ.formFor=(p,o)=>{
  if(MQ.NODRAFT[p])return null;
  const pour=/^إذن صب/.test(o.lab);
+ if(p==='m37'){const g=o.grp;return pour?{id:'m37-pour'}:g==='معماري'?{id:'m37-arch'}:g==='كهرباء'?{id:'m37-elec'}:g==='ميكانيكا'?{id:'m37-mech'}:null}
  if(pour)return{id:p+'-pour'};
  const g=o.grp;
  if(g==='إنشائي')return{id:p+'-civil'};
@@ -204,6 +205,9 @@ MQ.draft=(o,cfg,logs,ctr)=>{
  else if(o.p==='jac'){
   if(pour){init={loc:`${fn} ${bshort}`.trim(),elem:elem}}
   else init={desc:`${word}${apt} ${fn} ${bshort}`.replace(/\s+/g,' ').trim()}}
+ else if(o.p==='m37'){
+  if(pour){const lc=fn.replace(/^(الدور|دور)\s+/,'');init={elem:elem,loc:lc,desc:`${word} ${fn}`.replace(/\s+/g,' ').trim()}}
+  else init={desc:`${word}${apt} ${fn}`.replace(/\s+/g,' ').trim()}}
  else{ // s1718
   if(pour)init={loc:fn,elem:elem,desc:'عمارة '+o.b};
   else init={bld:o.b,fl:o.f,desc:`${word}${apt} ${fn}`.replace(/\s+/g,' ').trim()}}
@@ -284,7 +288,7 @@ async function missingReport(p,flt){
  const bl=[...new Set(all.map(o=>o.b))].sort(),fl=[...new Set(all.map(o=>o.f))].sort((a,b)=>MQ.fidx(a)-MQ.fidx(b));
  const sel=(id,l,opts,v)=>`<select id="${id}"><option value="">${l}</option>${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
  let h=`<div class="card"><b>${MQ.NAMES[p]}</b> · فيه ${items.length} ناقص${items.length!==all.length?' (من '+all.length+')':''}<br><small>اللوج: ${logs.rows.length} طلب. الطلبات الملغية بتتحسب موجودة.</small><div class="row" style="margin-top:6px">${bl.length>1||(bl[0]!=='')?sel('fb','كل المباني',bl.map(b=>[b,MQ.bname(p,b,cfg)||b]),flt.b):''}${sel('ff','كل الأدوار',fl.map(f=>[f,MQ.FN[f]||f]),flt.f)}${sel('fg','كل التخصصات',['إنشائي','معماري','كهرباء','ميكانيكا'].map(x=>[x,x]),flt.g)}</div></div>`;
- if(items.length)h+=`<div class="actions">${!MQ.NODRAFT[p]?`<button class="primary full" id="dall">جهّز كل الناقص للمراجعة (${items.filter(o=>!done[[o.p,o.lab,o.b,o.f,(o.miss||[]).join(',')].join('|')]).length})</button>`:''}</div><div class="actions" style="flex-wrap:wrap"><b style="width:100%">تصدير PDF (ملف منفصل لكل تخصص)</b>${['إنشائي','معماري','كهرباء','ميكانيكا'].filter(g=>all.some(o=>o.grp===g&&(!flt.b||o.b===flt.b)&&(!flt.f||o.f===flt.f))).map(g=>`<button class="secondary" data-pdf="${g}">${g}</button>`).join('')}<button class="primary" data-pdf="*">كل التخصصات (4 ملفات منفصلة)</button></div>`;
+ if(items.length)h+=`<div class="actions">${!MQ.NODRAFT[p]?`<button class="primary full" id="dall">جهّز كل الناقص للمراجعة (${items.filter(o=>!done[[o.p,o.lab,o.b,o.f,(o.miss||[]).join(",")].join("|")]&&MQ.formFor(o.p,o)).length})</button>`:''}</div><div class="actions" style="flex-wrap:wrap"><b style="width:100%">تصدير PDF (ملف منفصل لكل تخصص)</b>${['إنشائي','معماري','كهرباء','ميكانيكا'].filter(g=>all.some(o=>o.grp===g&&(!flt.b||o.b===flt.b)&&(!flt.f||o.f===flt.f))).map(g=>`<button class="secondary" data-pdf="${g}">${g}</button>`).join('')}<button class="primary" data-pdf="*">كل التخصصات (4 ملفات منفصلة)</button></div>`;
  const by={};items.forEach(o=>{const b=MQ.bname(p,o.b,cfg)||MQ.NAMES[p];((by[b]=by[b]||{})[o.grp]=by[b][o.grp]||[]).push(o)});
  for(const b of Object.keys(by).sort()){h+=`<div class="card"><b style="font-size:17px">${esc(b)}</b>`;
   for(const g of['إنشائي','معماري','كهرباء','ميكانيكا']){const L=by[b][g];if(!L)continue;L.sort((a,c)=>MQ.fidx(a.f)-MQ.fidx(c.f));
