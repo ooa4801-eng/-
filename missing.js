@@ -101,7 +101,7 @@ MQ.run0=(p,rows,cfg)=>{
   const out=[],have=MQ.ITEMS.map(x=>rows.filter(x[3]));
   MQ.ITEMS.forEach((it,i)=>{if(have[i].length)return;
    const later=MQ.DESC[i].filter(j=>have[j].length).map(j=>MQ.LAB[j]);
-   if(later.length)out.push({p,b:'',f:'',lab:it[0],kind:'club',miss:null,grp:it[2],due:'',text:`مفيش ريكوست ${it[0]} في ${MQ.NAMES[p]} مع إن ${later.join(' و')} اتعمل.`})});
+   if(later.length)out.push({p,b:'',f:'',lab:it[0],kind:'club',miss:null,grp:it[2],due:'',text:`مفيش ريكوست ${it[0]} في ${MQ.NAMES[p]} مع إن ${later.join(' و')} اتعمل.`});else if(MQ.STRICT)out.push({p,b:'',f:'',lab:it[0],kind:'club',miss:null,grp:it[2],due:'',text:`مفيش ريكوست ${it[0]} في ${MQ.NAMES[p]}.`})});
   return out}
  const ST=cfg[p],fl=new Set(ST.floors),rs=new Set(ST.res),units={};
  for(const r of MQ.prep(p,rows)){if(!fl.has(r.f))continue;const k=r.b+'|'+r.f;(units[k]=units[k]||{b:r.b,f:r.f,rows:[]}).rows.push(r)}
@@ -116,7 +116,7 @@ MQ.run0=(p,rows,cfg)=>{
   const started=(j,a)=>have[j].length>0&&(MQ.ITEMS[j][1]==='floor'||unn[j]||a==null||cov[j].has(a)||cov[j].size===0);
   const dueDate=(i,a)=>{let d='';for(const j of MQ.DESC[i])if(started(j,a))for(const r of have[j])if(r.date&&(!d||r.date<d))d=r.date;return d};
   MQ.ITEMS.forEach((it,i)=>{const lab=it[0],lvl=it[1];if(nw&&MQ.WET.includes(lab))return;
-   const dueA=a=>MQ.DESC[i].some(j=>started(j,a));
+   const dueA=a=>MQ.STRICT||MQ.DESC[i].some(j=>started(j,a));
    if(lvl==='floor'||!all.length){if(have[i].length)return;if(dueA(null))out.push({p,b:u.b,f:u.f,lab,kind:lvl==='floor'?'floor':'apts',miss:null,grp:it[2],due:dueDate(i,null)});return}
    if(have[i].length&&unn[i])return;
    const miss=all.filter(a=>!cov[i].has(a)&&dueA(a));
@@ -126,7 +126,7 @@ MQ.run0=(p,rows,cfg)=>{
    const nm=MQ.NORM(x.name);if(!nm)return;const m=u.rows.filter(r=>r.s.includes(nm));
    const cov=new Set;let un=false;for(const r of m){const a=MQ.apts(r.s);if(a.size)a.forEach(y=>cov.add(y));else un=true}
    const aj=MQ.LAB.indexOf(x.after);
-   const xdue=a=>aj<0?true:started(aj,a);
+   const xdue=a=>MQ.STRICT||(aj<0?true:started(aj,a));
    const grp=x.grp||'معماري';
    if(all.length){if(m.length&&un)return;
     const miss=all.filter(a=>!cov.has(a)&&xdue(a));
@@ -163,7 +163,7 @@ MQ.runFac=(p,rows,cfg)=>{const out=[],{u}=MQ.prepFac(p,rows,cfg),G={};
  for(const x of u){const key=x.kind+'|'+x.b+'|'+x.k;(G[key]=G[key]||{x,rs:[]}).rs.push(x)}
  for(const key in G){const {x,rs}=G[key],S=MQ.FSET[x.kind],n=S.list.length;
   const have=S.list.map((it,i)=>rs.filter(q=>q.hit[i]));
-  S.list.forEach((it,i)=>{if(have[i].length)return;const later=S.desc(i).filter(j=>have[j].length);if(!later.length)return;
+  S.list.forEach((it,i)=>{if(have[i].length)return;const later=S.desc(i).filter(j=>have[j].length);if(!later.length&&!MQ.STRICT)return;
    let d='';later.forEach(j=>have[j].forEach(q=>{const dt=q.r.date;if(dt&&(!d||dt<d))d=dt}));
    out.push({p,b:x.b,f:S.f,kind:x.kind,wk:S.wk,lab:it[0],miss:[x.k],grp:'معماري',due:d})})}
  return out};
@@ -283,11 +283,11 @@ async function missingReport(p,flt){
  let syncE='';try{const r=await logSyncPull();if(r.pulled.length)toast('اتحدّث لوج: '+r.pulled.join('، '));syncE=r.err||''}catch(e){}
  const cfg=MQ.cfg(),logs=await MQ.load(p);
  if(!logs){app.innerHTML=`<div class="card">مفيش لوج متخزن لـ ${MQ.NAMES[p]} على الجهاز ده.${syncE?'<br><br>'+esc(syncE):'<br>اعمل «نشر» من الكمبيوتر بالنسخة الجديدة وهينزل هنا لوحده.'}</div>`;return}
- const all=MQ.run(p,logs.rows,cfg),done=MQ.done();
+ MQ.STRICT=flt.m==='all';let all;try{all=MQ.run(p,logs.rows,cfg)}finally{MQ.STRICT=false}const done=MQ.done();
  const items=all.filter(o=>(!flt.b||o.b===flt.b)&&(!flt.f||o.f===flt.f)&&(!flt.g||o.grp===flt.g));
  const bl=[...new Set(all.map(o=>o.b))].sort(),fl=[...new Set(all.map(o=>o.f))].sort((a,b)=>MQ.fidx(a)-MQ.fidx(b));
  const sel=(id,l,opts,v)=>`<select id="${id}"><option value="">${l}</option>${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
- let h=`<div class="card"><b>${MQ.NAMES[p]}</b> · فيه ${items.length} ناقص${items.length!==all.length?' (من '+all.length+')':''}<br><small>اللوج: ${logs.rows.length} طلب. الطلبات الملغية بتتحسب موجودة.</small><div class="row" style="margin-top:6px">${bl.length>1||(bl[0]!=='')?sel('fb','كل المباني',bl.map(b=>[b,MQ.bname(p,b,cfg)||b]),flt.b):''}${sel('ff','كل الأدوار',fl.map(f=>[f,MQ.FN[f]||f]),flt.f)}${sel('fg','كل التخصصات',['إنشائي','معماري','كهرباء','ميكانيكا'].map(x=>[x,x]),flt.g)}</div></div>`;
+ let h=`<div class="card"><b>${MQ.NAMES[p]}</b> · فيه ${items.length} ناقص${items.length!==all.length?' (من '+all.length+')':''}<br><small>اللوج: ${logs.rows.length} طلب. الطلبات الملغية بتتحسب موجودة.</small><div class="row" style="margin-top:6px"><select id="fm"><option value="" ${flt.m!=='all'?'selected':''}>الناقص بالترتيب (زي الأول)</option><option value="all" ${flt.m==='all'?'selected':''}>كل اللي متعملش خالص (بدون ترتيب)</option></select></div><div class="row" style="margin-top:6px">${bl.length>1||(bl[0]!=='')?sel('fb','كل المباني',bl.map(b=>[b,MQ.bname(p,b,cfg)||b]),flt.b):''}${sel('ff','كل الأدوار',fl.map(f=>[f,MQ.FN[f]||f]),flt.f)}${sel('fg','كل التخصصات',['إنشائي','معماري','كهرباء','ميكانيكا'].map(x=>[x,x]),flt.g)}</div></div>`;
  if(items.length)h+=`<div class="actions">${!MQ.NODRAFT[p]?`<button class="primary full" id="dall">جهّز كل الناقص للمراجعة (${items.filter(o=>!done[[o.p,o.lab,o.b,o.f,(o.miss||[]).join(",")].join("|")]&&MQ.formFor(o.p,o)).length})</button>`:''}</div><div class="actions" style="flex-wrap:wrap"><b style="width:100%">تصدير PDF (ملف منفصل لكل تخصص)</b>${['إنشائي','معماري','كهرباء','ميكانيكا'].filter(g=>all.some(o=>o.grp===g&&(!flt.b||o.b===flt.b)&&(!flt.f||o.f===flt.f))).map(g=>`<button class="secondary" data-pdf="${g}">${g}</button>`).join('')}<button class="primary" data-pdf="*">كل التخصصات (4 ملفات منفصلة)</button></div>`;
  const by={};items.forEach(o=>{const b=MQ.bname(p,o.b,cfg)||MQ.NAMES[p];((by[b]=by[b]||{})[o.grp]=by[b][o.grp]||[]).push(o)});
  for(const b of Object.keys(by).sort()){h+=`<div class="card"><b style="font-size:17px">${esc(b)}</b>`;
@@ -300,8 +300,8 @@ async function missingReport(p,flt){
  if(!items.length)h+='<div class="card">مفيش ناقص بالفلتر ده.</div>';
  {const bad=MQ.facBad(p,logs.rows,cfg);if(bad.length)h+=`<div class="card" style="border-color:#b45309"><b>ريكوستات واجهات/مناور معرفتش أطابقها (${bad.length})</b><div style="font-size:13px;margin:4px 0">دي مش داخلة في حساب الناقص فوق. صلّح الوصف في اللوج أو الإعداد وهتتحسب.</div><ul style="margin:4px 0;padding:0;list-style:none">${bad.map(x=>`<li style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">${esc(x.r.nu)} · ${esc(String(x.r.raw).replace(/\s+/g,' ').trim())}<br><small>${esc(x.why)}</small></li>`).join('')}</ul></div>`}
  app.innerHTML=h;
- const re=()=>missingReport(p,{b:($('#fb')||{}).value||'',f:$('#ff').value,g:$('#fg').value});
- ['#fb','#ff','#fg'].forEach(s=>{const e=$(s);if(e)e.onchange=re});
+ const re=()=>missingReport(p,{b:($('#fb')||{}).value||'',f:$('#ff').value,g:$('#fg').value,m:$('#fm').value});
+ ['#fb','#ff','#fg','#fm'].forEach(s=>{const e=$(s);if(e)e.onchange=re});
  app.onclick=e=>{const t=e.target.closest('[data-d]');if(!t)return;const o=items[+t.dataset.d],d=MQ.draft(o,cfg,logs,{});if(!d){toast('مفيش نموذج للبند ده');return}go(()=>MQ.openDraft(d),'مراجعة: '+d.o.lab)};
  document.querySelectorAll('[data-pdf]').forEach(bt=>bt.onclick=async()=>{try{toast('بجهّز الـ PDF...');const gs=bt.dataset.pdf==='*'?['إنشائي','معماري','كهرباء','ميكانيكا']:[bt.dataset.pdf];const fs=[];for(const g of gs){const it=items.filter(o=>o.grp===g);if(it.length)fs.push(await MQ.pdf(p,it,cfg,Object.assign({},flt,{g})))}await MQ.deliverPdf(fs)}catch(e){toast('مقدرتش أعمل PDF: '+(e.message||''))}});
  const da=$('#dall');if(da)da.onclick=()=>{const ctr={};const L=items.map(o=>MQ.draft(o,cfg,logs,ctr)).filter(Boolean);go(()=>draftList(L,p),'مسودات للمراجعة')};
@@ -507,7 +507,7 @@ MQ.pdf=async(p,items,cfg,flt)=>{
   const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));pages.push({jpg:new Uint8Array(await blob.arrayBuffer()),iw:cv.width,ih:cv.height})}
  const pdf=MQ.pdfMulti(pages,PW,PH);
  MQ.lastPdf=MQ.lastPdf||[];
- const nm='missing-'+p+(flt&&flt.g?'-'+({'إنشائي':'civil','معماري':'arch','كهرباء':'elec','ميكانيكا':'mech'}[flt.g]||''):'')+'-'+today()+'.pdf';
+ const nm='missing-'+p+(flt&&flt.g?'-'+({'إنشائي':'civil','معماري':'arch','كهرباء':'elec','ميكانيكا':'mech'}[flt.g]||''):'')+(flt&&flt.m==='all'?'-all':'')+'-'+today()+'.pdf';
  return new File([pdf],nm,{type:'application/pdf'});
 };
 MQ.dlFiles=async fs=>{
