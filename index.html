@@ -240,6 +240,75 @@ function printImg(url,w,h){
   });
 }
 async function printForm(f,v){const cv=document.createElement('canvas');await render(f,v,cv);return printImg(cv.toDataURL('image/jpeg',.93),f.w,f.h)}
+
+/* ---------- إخراج كذا طلب مرة واحدة (مشاركة / تحميل / طباعة) ---------- */
+function printMany(pgs){
+  return new Promise(res=>{
+    const names={},css=[];let k=0;
+    pgs.forEach(g=>{const key=g.pw+'x'+g.ph;if(!names[key]){const n='p'+(k++);names[key]=n;css.push('@page '+n+'{size:'+g.pw+'pt '+g.ph+'pt;margin:0}.'+n+'{page:'+n+';width:'+g.pw+'pt;height:'+g.ph+'pt;break-after:page;overflow:hidden}')}});
+    const urls=pgs.map(g=>URL.createObjectURL(new Blob([g.jpg],{type:'image/jpeg'})));
+    const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(fr);const d=fr.contentWindow.document;
+    d.open();d.write('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:'+pgs[0].pw+'pt '+pgs[0].ph+'pt;margin:0}html,body{margin:0;padding:0}'+css.join('')+'.pg img{display:block;width:100%;height:100%}.pg:last-child{break-after:auto!important}</style></head><body>'+pgs.map((g,i)=>'<div class="pg '+names[g.pw+'x'+g.ph]+'"><img src="'+urls[i]+'"></div>').join('')+'</body></html>');d.close();
+    const ims=[...d.images];let left=ims.filter(i=>!i.complete).length;
+    const go=()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){toast('الطباعة مش متاحة هنا – استخدم تحميل PDF')}setTimeout(()=>{fr.remove();urls.forEach(u=>URL.revokeObjectURL(u))},120000);res(true)};
+    if(!left)go();else ims.forEach(i=>{if(!i.complete){const f=()=>{if(--left<=0)go()};i.onload=f;i.onerror=f}});
+  });
+}
+/* قيم الطلب من مسودة الناقص (نفس منطق شاشة الطلب) */
+function draftVals(d){
+  const f=d.f,v=Object.assign({date:today(),mark:f.mark0},Object.fromEntries(f.fields.filter(x=>x.kind==='text').map(x=>[x.k,(x.opts&&(st.hist.find(h=>h.id===f.id&&h.v[x.k])||{v:{}}).v[x.k])||x.def_||''])),d.init||{});
+  if(v.desc!=null&&!f.id.endsWith('pour')){try{v.desc=RQ.read(f,v).line}catch(e){}}
+  return v;
+}
+/* ترقيم متتالي لكل لوج/نوع، من الأقدم للأحدث */
+function allocSerials(jobs){
+  const taken={};
+  jobs.forEach(j=>{if(j.fixed)return;const G=gk(j.f),t=taken[G]=taken[G]||new Set;
+    const fl=freeList(j.f).filter(n=>!t.has(n));
+    const n=fl.length?fl[0]:Math.max(last(j.f),...t)+1;t.add(n);j.v.serial=String(n)});
+}
+function bulkRecord(jobs){
+  jobs.forEach(j=>{const f=j.f,v=j.v;
+    if(!j.fixed&&/^\d+$/.test(String(v.serial))){const wasFree=freeList(f).includes(+v.serial);useSerial(f,v.serial);if(!wasFree)setLast(f,Math.max(+v.serial,last(f)))}
+    st.hist.unshift({id:f.id,v,ts:Date.now()})});
+  st.hist=st.hist.slice(0,300);save();
+}
+async function bulkRun(jobs,mode,one,prog){
+  const n=jobs.length;
+  if(mode==='print'||one){
+    const pages=[];for(let i=0;i<n;i++){prog(`جاري التجهيز ${i+1} / ${n} ...`);pages.push(await pageJpeg(jobs[i].f,jobs[i].v))}
+    if(mode==='print'){prog('بفتح الطباعة ...');await printMany(pages);return true}
+    const file=new File([pdfFromPages(pages)],`Requests-${pdfCode(jobs[0].f)}-${jobs[0].v.date}.pdf`,{type:'application/pdf'});
+    if(mode==='share'&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'ريكوستات'});return true}catch(e){if(e.name==='AbortError')return false}}
+    if(mode==='dl'){const ph=await pickSave(file.name,'application/pdf','.pdf','req-pdf');if(ph===null)return false;if(ph){try{await writeTo(ph,file);return true}catch(e){}}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);return true;
+  }
+  const files=[],used={};
+  for(let i=0;i<n;i++){const{f,v}=jobs[i];prog(`جاري التجهيز ${i+1} / ${n} ...`);
+    const blob=await makePdf(f,v);let nm=pdfName(f,v,mode==='share'&&canShareFiles()).replace(/\.pdf$/,'');
+    used[nm]=(used[nm]||0)+1;if(used[nm]>1)nm+=' ('+used[nm]+')';files.push(new File([blob],nm+'.pdf',{type:'application/pdf'}))}
+  if(mode==='share'&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:'ريكوستات'});return true}catch(e){if(e.name==='AbortError')return false}}
+  for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);await new Promise(r=>setTimeout(r,500))}
+  return true;
+}
+function bulkDialog(jobs,opt){
+  opt=opt||{};const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:center;justify-content:center;padding:14px';
+  ov.innerHTML=`<div class="card" style="width:100%;max-width:420px;max-height:90vh;overflow:auto;margin:0"><b style="font-size:17px">${esc(opt.title||'كل الطلبات')}</b><br><small>${jobs.length} طلب · بالترتيب من الأقدم للأحدث. الأرقام اللي بتكمّل من آخر رقم عندك.</small>
+  <div style="max-height:32vh;overflow:auto;margin:8px 0;font-size:13px;border:1px solid var(--line);border-radius:8px">${jobs.map(j=>`<div style="padding:5px 8px;border-bottom:1px solid var(--line)"><b>${esc(j.v.serial)}</b> · ${esc((j.v.desc||((j.v.loc||'')+' '+(j.v.elem||''))).replace(/\\n/g,' ').slice(0,90))}</div>`).join('')}</div>
+  <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="bk_one" style="width:auto"> ملف PDF واحد فيه كل الطلبات (للمشاركة والتحميل)</label>
+  <div id="bk_pg" style="min-height:18px;font-size:13px;color:var(--mut)"></div>
+  <div class="actions" style="margin-top:6px"><button class="primary full" id="bk_share">مشاركة الكل (واتساب)</button><button class="secondary" id="bk_dl">تحميل الكل</button><button class="secondary" id="bk_prt">طباعة الكل</button><button class="secondary" id="bk_x">إلغاء</button></div></div>`;
+  document.body.appendChild(ov);let busy=false;const pg=ov.querySelector('#bk_pg');
+  const btns=[...ov.querySelectorAll('button')];
+  const run=async mode=>{if(busy)return;busy=true;btns.forEach(b=>b.disabled=true);
+    try{const ok=await bulkRun(jobs,mode,ov.querySelector('#bk_one').checked,t=>pg.textContent=t);
+      if(ok){bulkRecord(jobs);toast('تم – '+jobs.length+' طلب');ov.remove();opt.onDone&&opt.onDone(jobs)}else pg.textContent=''}
+    catch(e){pg.textContent='حصل خطأ: '+(e.message||e)}
+    finally{busy=false;btns.forEach(b=>b.disabled=false)}};
+  ov.querySelector('#bk_share').onclick=()=>run('share');ov.querySelector('#bk_dl').onclick=()=>run('dl');ov.querySelector('#bk_prt').onclick=()=>run('print');
+  ov.querySelector('#bk_x').onclick=()=>{if(!busy)ov.remove()};
+}
 async function deliver(f,v,mode){
   if(mode==='print')return printForm(f,v);
   let ph;
@@ -276,7 +345,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.26 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.27 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -771,7 +840,7 @@ function batchRows(items,opts,prefix){
     out.innerHTML=`<h2>${items.length} طلب – مرتبة من الأقدم للأحدث</h2>${dups?`<div class="note">⚠️ ${dups} طلب شكله اتعمل قبل كده (متعلّم «مكرر») – امسحه لو مش عايزه</div>`:''}
     <div class="card"><label style="margin-top:0">نوع واحد لكل الطلبات (اختياري)</label><select id="b_all"><option value="">— اختار —</option>${opts.map((o,k)=>`<option value="${k}">${o.label}</option>`).join('')}</select></div>
     <div class="grid" id="b_g" style="margin-top:10px"></div><div id="b_prog" class="note" style="text-align:center"></div>
-    <div class="actions"><button class="primary full" id="b_share">مشاركة الكل (واتساب)</button><button class="secondary" id="b_dl">تحميل الكل (ملفات)</button><button class="secondary" id="b_one">ملف PDF واحد</button></div>`;
+    <div class="actions"><button class="primary full" id="b_share">مشاركة الكل (واتساب)</button><button class="secondary" id="b_dl">تحميل الكل (ملفات)</button><button class="secondary" id="b_one">ملف PDF واحد</button><button class="secondary" id="b_prt">طباعة الكل</button></div>`;
     $('#b_all').onchange=e=>{if(e.target.value==='')return;for(const r of items)r.opt=+e.target.value;draw()};
     const g=$('#b_g');
     items.forEach((r,idx)=>{const d=document.createElement('div');d.className='card';
@@ -791,7 +860,11 @@ function batchRows(items,opts,prefix){
       try{
         const jobs=items.map(r=>({r,o:opts[r.opt],v:batchVals(opts[r.opt],r,r.serial,prefix)}));
         const files=[],used={};
-        if(mode==='one'){
+        if(mode==='print'){
+          const pages=[];
+          for(let i=0;i<jobs.length;i++){pg.textContent=`جاري التجهيز ${i+1} / ${jobs.length} ...`;pages.push(await pageJpeg(jobs[i].o.f,jobs[i].v))}
+          pg.textContent='بفتح الطباعة ...';await printMany(pages);
+        }else if(mode==='one'){
           const pages=[];
           for(let i=0;i<jobs.length;i++){pg.textContent=`جاري التجهيز ${i+1} / ${jobs.length} ...`;pages.push(await pageJpeg(jobs[i].o.f,jobs[i].v))}
           files.push(new File([pdfFromPages(pages)],`Requests-${pdfCode(jobs[0].o.f)}-${jobs[0].v.date}.pdf`,{type:'application/pdf'}));
@@ -801,15 +874,15 @@ function batchRows(items,opts,prefix){
             let nm=pdfName(o.f,v,mode==='share'&&canShareFiles()).replace(/\.pdf$/,'');
             used[nm]=(used[nm]||0)+1;if(used[nm]>1)nm+=' ('+used[nm]+')';files.push(new File([blob],nm+'.pdf',{type:'application/pdf'}))}
         }
-        let done=false;
-        if(mode!=='dl'&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:'ريكوستات'});done=true}catch(e){if(e.name==='AbortError'){pg.textContent='';return}}}
-        if(!done){for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,500))}}
+        let done=mode==='print';
+        if(mode!=='dl'&&mode!=='print'&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:'ريكوستات'});done=true}catch(e){if(e.name==='AbortError'){pg.textContent='';return}}}
+        if(!done&&mode!=='print'){for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,500))}}
         for(const{r,o,v}of jobs){useSerial(o.f,r.serial);setLast(o.f,Math.max(last(o.f),r.serial));st.hist.unshift({id:o.f.id,v,ts:Date.now()})}
         st.hist=st.hist.slice(0,300);st.bdraft='';save();toast('تم – '+jobs.length+' طلب');items.length=0;out.innerHTML='';$('#b_txt').value='';$('#b_cnt').textContent='';
       }catch(e){pg.textContent='حصل خطأ: '+e.message}
       finally{busy=false;btns.forEach(b=>b.disabled=false)}
     };
-    $('#b_share').onclick=()=>run('share');$('#b_dl').onclick=()=>run('dl');$('#b_one').onclick=()=>run('one');
+    $('#b_share').onclick=()=>run('share');$('#b_dl').onclick=()=>run('dl');$('#b_one').onclick=()=>run('one');$('#b_prt').onclick=()=>run('print');
   };
   draw();
 }
