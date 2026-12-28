@@ -1,4 +1,4 @@
-/* ===== الناقص / البحث / الهيكل (إصدار 15.5) ===== */
+/* ===== الناقص / البحث / الهيكل (إصدار 15.5.35) ===== */
 const MQ={
 FN:{'الجراج':'الجراج','GR':'الأرضي','1ST':'الأول','2ND':'الثاني','3RD':'الثالث','4TH':'الرابع','5TH':'الخامس','6TH':'السادس','7TH':'السابع','8TH':'الثامن','9TH':'التاسع','10TH':'العاشر','11TH':'الحادي عشر','12TH':'الثاني عشر','13TH':'الثالث عشر','PODIUM':'البوديوم','البدروم':'البدروم','الخدمات':'الخدمات','الميزانين':'الميزانين','واجهات':'الواجهات','مناور':'المناور'},
 ord:i=>i+({1:'ST',2:'ND',3:'RD'}[i]||'TH'),
@@ -16,10 +16,17 @@ MQ.DEF=()=>{const o=MQ.ord,R=(a,b)=>Array.from({length:b-a+1},(_,i)=>o(a+i));
  m37:{floors:['البدروم','GR','الميزانين','الخدمات',...R(2,13)],res:R(2,13),n:{'':7},fac:{},lw:{},bn:{'':'مروج 37'}},
  s35:{floors:[],res:[],n:{},bn:{}},
  m40:{floors:[],res:[],n:{},bn:{}}}};
-MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}catch(e){}const d=MQ.DEF();for(const p in d)if(!s[p])s[p]=d[p];else{for(const k in d[p])if(s[p][k]==null)s[p][k]=d[p][k]}
+MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}catch(e){}delete s._ch;const d=MQ.DEF();for(const p in d)if(!s[p])s[p]=d[p];else{for(const k in d[p])if(s[p][k]==null)s[p][k]=d[p][k]}
  if(!Array.isArray(s.extra))s.extra=[{id:'ceramic',name:'سيراميك',after:'سيلر',grp:'معماري',on:{}}];
  if(!Array.isArray(s.ind))s.ind=[];
  if(!Array.isArray(s.order)||!s.order.length)s.order=MQ.BASE.slice();
+ /* v15.5.35: سلاسل المناور والوجهات (بتتحفظ مع إعداد الهيكل) */
+ if(!s.chain||typeof s.chain!=='object'||Array.isArray(s.chain))s.chain={};
+ ['fac','lw'].forEach(k=>{const c=s.chain[k];
+  if(!Array.isArray(c)||!c.length){s.chain[k]=MQ.chainDef(k);return}
+  const seen=new Set;
+  s.chain[k]=c.filter(x=>x&&x.n).map((x,i)=>({id:String(x.id||k+'x'+(i+1)),n:String(x.n),k:String(x.k||''),a:String(x.a||'')})).filter(x=>{const n=x.n.trim();if(!n||seen.has(n))return false;seen.add(n);x.n=n;return true});
+  if(!s.chain[k].length)s.chain[k]=MQ.chainDef(k)});
  /* v15.5.33: شيل «بدون زون» من قطعة 22 (من الإعدادات المحفوظة كمان) – باقي المشاريع زي ما هي */
  if(s.s22){['بدون زون','NO ZONE','no zone'].forEach(k=>{if(s.s22.n)delete s.s22.n[k];if(s.s22.bn)delete s.s22.bn[k];if(s.s22.fac)delete s.s22.fac[k];if(s.s22.lw)delete s.s22.lw[k]});
   (s.extra||[]).forEach(x=>{if(x.on&&Array.isArray(x.on.s22))x.on.s22=x.on.s22.filter(b=>!['بدون زون','NO ZONE','no zone'].includes(b))})}
@@ -152,33 +159,65 @@ MQ.run0=(p,rows,cfg)=>{
 MQ.FAC=[['طرطشة وفايبر',d=>/طرطش|فايبر|فيبر|فبر/.test(d)],['بؤج وأوتار',d=>/بؤج|بوج|اوتار/.test(d)],['ملو المحارة',d=>/ملو|محار/.test(d)],['تركيب GRC',d=>/GRC/i.test(d)&&!/دهان|دهن|معالج/.test(d)],['معالجة GRC',d=>/GRC/i.test(d)&&/معالج/.test(d)],['دهان سيلر',d=>/(دهان|دهن)/.test(d)&&/سيلر/.test(d)],['دهان مادة حوائط وGRC',d=>/(دهان|دهن)/.test(d)&&/مادة/.test(d)&&!/سيلر/.test(d)],['دهانات GRC',d=>/(دهان|دهن)/.test(d)&&/GRC/i.test(d)&&!/مادة|سيلر/.test(d)],['تركيب طوب سورناجة',d=>/سورناج/.test(d)],['تركيب قرميد السطح',d=>/قرميد/.test(d)]];
 MQ.LW=[['طرطشة وفايبر',MQ.FAC[0][1]],['بؤج وأوتار',MQ.FAC[1][1]],['ملو المحارة',MQ.FAC[2][1]],['دهان مادة',d=>/دهان|دهن|مادة/.test(d)]];
 MQ.FWORD={'دهان سيلر':'تسليم اعمال دهان سيلر','دهان مادة حوائط وGRC':'تسليم اعمال دهان مادة حوائط وGRC','دهانات GRC':'تسليم اعمال دهانات GRC','دهان مادة':'تسليم اعمال دهان مادة','تركيب GRC':'تسليم اعمال تركيب GRC','معالجة GRC':'تسليم اعمال معالجة GRC','تركيب طوب سورناجة':'تسليم اعمال تركيب طوب سورناجة','تركيب قرميد السطح':'تسليم اعمال تركيب قرميد السطح'};
-MQ.FSET={fac:{list:MQ.FAC,wk:'واجهة',f:'واجهات',desc:i=>i<=7?Array.from({length:7-i},(_,j)=>i+1+j):[]},lw:{list:MQ.LW,wk:'منور',f:'مناور',desc:i=>Array.from({length:3-i},(_,j)=>i+1+j)}};
+MQ.FSET={fac:{list:MQ.FAC,wk:'واجهة',f:'واجهات'},lw:{list:MQ.LW,wk:'منور',f:'مناور'}};
+/* v15.5.35: سلسلة بنود المناور والوجهات بقت قابلة للتعديل والإضافة زي الشقق، وبتتحفظ مع إعداد الهيكل (rq_struct.chain) */
+MQ.chainDef=kind=>{const names=(kind==='fac'?MQ.FAC:MQ.LW).map(x=>x[0]),free=kind==='fac'?['تركيب طوب سورناجة','تركيب قرميد السطح']:[];
+ return names.map((n,i)=>({id:kind[0]+(i+1),n,k:'',a:(i===0||free.includes(n))?'':kind[0]+i}))};
+MQ.chainOf=(cfg,kind)=>{if(cfg&&cfg._ch&&cfg._ch[kind])return cfg._ch[kind];
+ const done=v=>{if(cfg){(cfg._ch=cfg._ch||{})[kind]=v}return v};
+ const c=cfg&&cfg.chain&&cfg.chain[kind];
+ if(Array.isArray(c)&&c.length){const seen=new Set,out=[];c.forEach((x,i)=>{if(!x||!x.n)return;const n=String(x.n).trim();if(!n||seen.has(n))return;seen.add(n);
+  out.push({id:String(x.id||kind[0]+'x'+(i+1)),n:n,k:String(x.k||''),a:String(x.a||'')})});
+  if(out.length)return done(out)}
+ return done(MQ.chainDef(kind))};
+MQ.chainMatch=(kind,it,d)=>{
+ const kw=String(it.k||'').split(/[,،|]+/).map(x=>MQ.NORM(x.trim())).filter(Boolean);
+ if(kw.length)return kw.some(w=>d.includes(w));
+ const def=(kind==='fac'?MQ.FAC:MQ.LW).find(x=>x[0]===it.n);
+ if(def)return !!def[1](d);
+ const nm=MQ.NORM(it.n);return !!nm&&d.includes(nm)};
+MQ.chainHit=(cfg,kind,d)=>{const L=MQ.chainOf(cfg,kind);
+ return L.map(it=>{try{return MQ.chainMatch(kind,it,d)}catch(e){return false}})};
+MQ.chainDesc=(cfg,kind)=>{const L=MQ.chainOf(cfg,kind),ix={};L.forEach((x,i)=>ix[x.id]=i);
+ const kids={};L.forEach((x,i)=>{const j=ix[x.a];if(j==null||j===i)return;(kids[j]=kids[j]||[]).push(i)});
+ return L.map((x,i)=>{const seen=new Set,st=(kids[i]||[]).slice();while(st.length){const j=st.pop();if(seen.has(j)||j===i)continue;seen.add(j);st.push(...(kids[j]||[]))}return [...seen]})};
 MQ.zn=(b,cfg,p)=>/^Z\d$/.test(b)?'زون '+b.slice(1):(MQ.bname(p,b,cfg)||b);
 /* صفوف الواجهات/المناور: يرجع {u:[{kind,b,k,r,d}], bad:[{r,why}]} */
-MQ.prepFac=(p,rows,cfg)=>{const u=[],bad=[];if(p!=='s22')return{u,bad};
+MQ.prepFac=(p,rows,cfg)=>{const u=[],bad=[];
+ /* v15.5.35: المناور والواجهات بتتحسب في كل المشاريع اللي فيها عدد متسجل في الإعداد (مش قطعة 22 بس) */
+ const unit=r=>{
+  if(p==='s22'){const m=/ZONE\s*\((\d)\)/i.exec(String(r.loc||''));return m?'Z'+m[1]:''}
+  if(p==='s1718'){let l=String(r.loc||'').trim().toUpperCase();if(l==='17'||l==='18')l='B'+l;return l==='B17'||l==='B18'?l:''}
+  if(p==='jac'){const bl=MQ.jbs(r.loc);return bl.length===1?bl[0]:''}
+  if(p==='m37')return '';
+  return ''};
+ const RX={fac:/(?:واجه|وجه)[اتةه]*\s*(?:رقم)?\s*\(?\s*(\d+)/,lw:/(?:منور|مناور)[اتةه]*\s*(?:رقم)?\s*\(?\s*(\d+)/};
  for(const r of rows){const fl=MQ.NORM(r.fl).replace(/\s+/g,'');const raw=MQ.dig(String(r.raw||''));
-  let kind=/^(ال)?(وجهات|واجهات)$/.test(fl)?'fac':/منور|مناور/.test(fl)?'lw':'';
-  if(!kind&&!MQ.normfl(r.fl)&&!fl&&/منور/.test(raw))kind='lw';
+  const flb=fl.replace(/[0-9()]/g,'');
+  let kind=/^(ال)?(وجهات|واجهات|وجهة|واجهة|وجه|واجه)$/.test(flb)?'fac':/منور|مناور/.test(flb)?'lw':'';
+  if(!kind&&!MQ.normfl(r.fl)&&!fl&&/منور|مناور/.test(MQ.NORM(raw)))kind='lw';
   if(!kind)continue;
-  const m=/ZONE\s*\((\d)\)/i.exec(r.loc),b=m?'Z'+m[1]:'';
-  const wk=MQ.FSET[kind].wk,rx=kind==='fac'?/(?:واجه|وجه)[ةه]?\s*(?:رقم)?\s*\(?\s*(\d+)/:/منور\s*(?:رقم)?\s*\(?\s*(\d+)/;
-  const mk=rx.exec(raw),k=mk?+mk[1]:0,d=MQ.NORM(raw);
-  const info={r,kind,b,k,d};
-  if(!b){bad.push(Object.assign(info,{why:'مفيش زون في المكان'}));continue}
-  if(!k){bad.push(Object.assign(info,{why:'مش مكتوب فيه رقم ال'+wk}));continue}
-  const cnt=(cfg[p][kind]||{})[b]||0;
-  if(k>cnt){bad.push(Object.assign(info,{why:cnt?wk+' رقم '+k+' أكبر من العدد المسجل في الإعداد ('+cnt+')':'مفيش '+wk+'ات مسجلة للزون ده في الإعداد'}));continue}
-  const hit=MQ.FSET[kind].list.map(it=>it[1](d));
+  const wk=MQ.FSET[kind].wk,b=unit(r),d=MQ.NORM(raw);
+  const info={r,kind,b,k:0,d};
+  const cnt=b?((cfg[p][kind]||{})[b]||0):0;
+  if(p!=='s22'&&!cnt)continue;
+  if(!b){bad.push(Object.assign(info,{why:'مفيش مكان معروف في خانة المكان (زون/مبنى)'}));continue}
+  /* الرقم من الوصف، ولو مش مكتوب فيه ناخده من خانة الدور (منور 2 / واجهة 3 / واجهات 1) */
+  const mk=RX[kind].exec(raw),mf=/(\d+)/.exec(fl),k=mk?+mk[1]:(mf?+mf[1]:0);
+  info.k=k;
+  if(!k){bad.push(Object.assign(info,{why:'مش مكتوب رقم ال'+wk+' (لا في الوصف ولا في خانة الدور)'}));continue}
+  if(k>cnt){bad.push(Object.assign(info,{why:cnt?wk+' رقم '+k+' أكبر من العدد المسجل في الإعداد ('+cnt+')':'مفيش '+wk+'ات مسجلة للمكان ده في الإعداد'}));continue}
+  const hit=MQ.chainHit(cfg,kind,d);
   if(!hit.some(Boolean)){bad.push(Object.assign(info,{why:'نوع الشغل مش واضح من الوصف'}));continue}
   u.push(Object.assign(info,{hit}))}
  return{u,bad}};
 MQ.runFac=(p,rows,cfg)=>{const out=[],{u}=MQ.prepFac(p,rows,cfg),G={};
  for(const x of u){const key=x.kind+'|'+x.b+'|'+x.k;(G[key]=G[key]||{x,rs:[]}).rs.push(x)}
- for(const key in G){const {x,rs}=G[key],S=MQ.FSET[x.kind],n=S.list.length;
-  const have=S.list.map((it,i)=>rs.filter(q=>q.hit[i]));
-  S.list.forEach((it,i)=>{if(have[i].length)return;const later=S.desc(i).filter(j=>have[j].length);if(!later.length&&!MQ.STRICT)return;
+ for(const key in G){const {x,rs}=G[key],S=MQ.FSET[x.kind],L=MQ.chainOf(cfg,x.kind),D=MQ.chainDesc(cfg,x.kind);
+  const have=L.map((it,i)=>rs.filter(q=>q.hit[i]));
+  L.forEach((it,i)=>{if(have[i].length)return;const later=D[i].filter(j=>have[j].length);if(!later.length&&!MQ.STRICT)return;
    let d='';later.forEach(j=>have[j].forEach(q=>{const dt=q.r.date;if(dt&&(!d||dt<d))d=dt}));
-   out.push({p,b:x.b,f:S.f,kind:x.kind,wk:S.wk,lab:it[0],miss:[x.k],grp:'معماري',due:d})})}
+   out.push({p,b:x.b,f:S.f,kind:x.kind,wk:S.wk,lab:it.n,miss:[x.k],grp:'معماري',due:d})})}
  return out};
 MQ.facBad=(p,rows,cfg)=>MQ.prepFac(p,rows,cfg).bad;
 MQ.runInd=(p,rows,cfg)=>{const out=[];
@@ -257,6 +296,13 @@ function missingHome(){
  add('إعداد الهيكل','الأدوار والشقق وترتيب البنود',()=>go(setupScreen,'إعداد الهيكل'),'var(--mut)');
 }
 
+/* ===== سلسلة بنود المناور والوجهات (v15.5.35) ===== */
+MQ.chainCard=(cfg,kind)=>{
+ const L=MQ.chainOf(cfg,kind),t=kind==='fac'?'الوجهات':'المناور',id=kind==='fac'?'chf':'chl';
+ return `<div class="card" id="${id}"><b>سلسلة بنود ${t}</b><div class="hint-s">البند بيبقى «مطلوب» لما البند اللي قبله (أو أي بند بعده في السلسلة) يكون اتعمل. غيّر الاسم، اختار «بعد» مين، رتّب بالأسهم، أو زوّد بند جديد. «مستقل» = بيطلع في الناقص على طول. البند الجديد بيدوّر على كلماته في وصف الريكوست، فاكتب كلمة مميزة (مثال: سيلر).</div>
+ <div class="chl" data-k="${kind}">${L.map((x,i)=>`<div class="chr" data-id="${esc(x.id)}"><span class="cn">${i+1}</span><input data-cn value="${esc(x.n)}" placeholder="اسم البند" aria-label="اسم البند"><span class="cw sel"><i>مطلوب بعد</i><select data-ca aria-label="مطلوب بعد"><option value="">مستقل</option>${L.filter(y=>y.id!==x.id).map(y=>`<option value="${esc(y.id)}" ${y.id===x.a?'selected':''}>${esc(y.n)}</option>`).join('')}</select></span><span class="cw kw"><i>كلمات المطابقة</i><input data-ck value="${esc(x.k)}" placeholder="اختياري" aria-label="كلمات المطابقة"></span><span class="cx"><button type="button" data-cu ${i===0?'disabled':''} aria-label="طلّع">▲</button><button type="button" data-cd ${i===L.length-1?'disabled':''} aria-label="نزّل">▼</button><button type="button" data-cx aria-label="امسح">✕</button></span></div>`).join('')}</div>
+ <button type="button" class="secondary full" data-cadd style="margin-top:8px">+ أضف بند ${kind==='fac'?'للوجهات':'للمناور'}</button></div>`};
+MQ.chainSave=(kind,L)=>{const c=MQ.cfg();delete c._ch;c.chain=c.chain||{};c.chain[kind]=L;localStorage.setItem('rq_struct',JSON.stringify(c));return c};
 /* ===== كروت المباني في إعداد الهيكل ===== */
 MQ.bldHtml=(p,b,name,n,fc,lc)=>{
  if(!document.getElementById('bldcss')){const c=document.createElement('style');c.id='bldcss';c.textContent=`
@@ -284,7 +330,8 @@ MQ.bldStep=(st)=>{const bx=st.closest('.bld');if(!bx)return;const g=a=>+(bx.quer
  const nm=bx.querySelector('.bn').textContent;const tmp=document.createElement('div');tmp.innerHTML=MQ.bldHtml(bx.dataset.pp,bx.dataset.bld,nm,v.n,v.fc,v.lc);bx.replaceWith(tmp.firstElementChild)};
 function setupScreen(){
  const cfg=MQ.cfg();let h='';
- h+=`<div class="card"><b>ترتيب البنود</b><div class="hint-s">رتّب البنود زي ما تحب: اضغط ▲ و▼ أو اسحب البند بصباعك. الترتيب بيتحفظ على الجهاز وبيتطبّق على شاشة الناقص وتقرير/طباعة الـ PDF. (سلسلة «إمتى البند يبقى مطلوب» زي ما هي تحت – التغيير هنا لترتيب العرض والطباعة بس.)</div><div class="ord" id="ordl">${MQ.LAB.map((l,i)=>`<div class="ordr" draggable="true" data-lab="${esc(l)}"><span class="h">⠿</span><span class="n">${i+1}</span><span class="t">${esc(l)}</span><span class="b"><button type="button" data-mv="up" data-lab="${esc(l)}" ${i===0?'disabled':''} aria-label="طلّع">▲</button><button type="button" data-mv="down" data-lab="${esc(l)}" ${i===MQ.LAB.length-1?'disabled':''} aria-label="نزّل">▼</button></span></div>`).join('')}</div><button type="button" class="secondary full" id="ordrs" style="margin-top:10px">رجّع الترتيب الأصلي</button><details style="margin-top:12px"><summary style="cursor:pointer;font-size:13.5px;font-weight:800;color:var(--pri)">السلسلة (إمتى البند يبقى مطلوب)</summary><div style="font-size:13px;line-height:1.9;margin-top:6px;color:var(--mut)">نجارة / حدادة / إذن صب أعمدة ← السقف ← قد المباني ← رفع المباني ← طرطشة وفايبر ← بؤج وأوتار ← (علب ومواسير وشدادات + صرف التكييف) ← ملو المحارة ← معجون ← سيلر<br><b>سلسلة المياه:</b> تغذية ← عزل وجه 1 ← عزل وجه 2 ← اختبار العزل ← صرف (مستقلة عن المحارة، ومش بتتطلب في البدروم والجراج).<br><b>الواجهات:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← تركيب GRC ← معالجة GRC ← دهان سيلر ← دهان مادة حوائط وGRC ← دهانات GRC (وتركيب طوب سورناجة وقرميد السطح مستقلين). <b>المناور:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← دهان مادة. نفس البنود على كل الواجهات وكل المناور.<br>أي بند بيتحسب ناقص بس لو فيه خطوة بعده في نفس السلسلة اتطلبت.</div></details></div>`;
+ h+=`<div class="card"><b>ترتيب البنود</b><div class="hint-s">رتّب البنود زي ما تحب: اضغط ▲ و▼ أو اسحب البند بصباعك. الترتيب بيتحفظ على الجهاز وبيتطبّق على شاشة الناقص وتقرير/طباعة الـ PDF. (سلسلة الشقق «إمتى البند يبقى مطلوب» زي ما هي تحت – التغيير هنا لترتيب العرض والطباعة بس. سلسلة المناور والوجهات بقت تتعدّل من تحت، في كارت «سلسلة بنود الوجهات» و«سلسلة بنود المناور».)</div><div class="ord" id="ordl">${MQ.LAB.map((l,i)=>`<div class="ordr" draggable="true" data-lab="${esc(l)}"><span class="h">⠿</span><span class="n">${i+1}</span><span class="t">${esc(l)}</span><span class="b"><button type="button" data-mv="up" data-lab="${esc(l)}" ${i===0?'disabled':''} aria-label="طلّع">▲</button><button type="button" data-mv="down" data-lab="${esc(l)}" ${i===MQ.LAB.length-1?'disabled':''} aria-label="نزّل">▼</button></span></div>`).join('')}</div><button type="button" class="secondary full" id="ordrs" style="margin-top:10px">رجّع الترتيب الأصلي</button><details style="margin-top:12px"><summary style="cursor:pointer;font-size:13.5px;font-weight:800;color:var(--pri)">السلسلة (إمتى البند يبقى مطلوب)</summary><div style="font-size:13px;line-height:1.9;margin-top:6px;color:var(--mut)">نجارة / حدادة / إذن صب أعمدة ← السقف ← قد المباني ← رفع المباني ← طرطشة وفايبر ← بؤج وأوتار ← (علب ومواسير وشدادات + صرف التكييف) ← ملو المحارة ← معجون ← سيلر<br><b>سلسلة المياه:</b> تغذية ← عزل وجه 1 ← عزل وجه 2 ← اختبار العزل ← صرف (مستقلة عن المحارة، ومش بتتطلب في البدروم والجراج).<br><b>الواجهات:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← تركيب GRC ← معالجة GRC ← دهان سيلر ← دهان مادة حوائط وGRC ← دهانات GRC (وتركيب طوب سورناجة وقرميد السطح مستقلين). <b>المناور:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← دهان مادة. نفس البنود على كل الواجهات وكل المناور.<br>أي بند بيتحسب ناقص بس لو فيه خطوة بعده في نفس السلسلة اتطلبت.</div></details></div>`;
+ h+=MQ.chainCard(cfg,'fac')+MQ.chainCard(cfg,'lw');
  for(const p of MQ.PROJ){const s=cfg[p];
   if(MQ.CLUBS[p]){h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><div style="font-size:13px;line-height:1.8;margin-top:4px">نادي: مفيش أماكن معرّفة. التقرير بيتابع اللوج كله بنفس ترتيب البنود، وبيطلع أي بند معروف اتنسى وفي بنود بعده اتعملت. أي ريكوست لشغل مش من البنود المعروفة (طرق، أسفلت، نجيل، تنسيق حدائق...) بيتجاهل تماماً.</div></div>`;continue}
   h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><div class="hint-s">كل مبنى كارت مستقل: المربعات بتوضّح الشقق والمناور والواجهات، وزراري + و− بيزودوا أو بينقصوا من الآخر. (الشقق: عددها في كل دور سكني)</div>`;
@@ -318,8 +365,24 @@ function setupScreen(){
  {const cards=[...app.children].filter(x=>x.classList.contains('card'));
   cards[0].dataset.tab='o';app.querySelectorAll('[data-p]').forEach(d=>d.dataset.tab=d.dataset.p);
   const xc=app.querySelector('#xl'),ic=app.querySelector('#il');if(xc)xc.closest('.card').dataset.tab='x';if(ic)ic.closest('.card').dataset.tab='i';
+  ['chf','chl'].forEach(id=>{const el=app.querySelector('#'+id);if(el)el.dataset.tab='o'});
+  if(!document.getElementById('chcss')){const c=document.createElement('style');c.id='chcss';c.textContent=`
+ .chl{display:grid;gap:7px}
+ .chr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--bg)}
+ .chr .cn{width:20px;text-align:center;font-weight:800;font-size:13px;color:var(--mut)}
+ .chr input[data-cn]{flex:1 1 calc(100% - 32px);min-width:0}
+ .chr .cw{display:flex;flex-direction:column;gap:2px;min-width:0}
+ .chr .cw>i{font-style:normal;font-size:11px;color:var(--mut);line-height:1.2}
+ .chr .cw.sel{flex:1 1 150px}
+ .chr .cw.kw{flex:1 1 120px}
+ .chr .cw select,.chr .cw input{width:100%;box-sizing:border-box;min-width:0}
+ .chr .cx{display:flex;gap:4px;margin-inline-start:0;align-self:flex-end}
+ .chr .cx button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;cursor:pointer}
+ .chr .cx button:disabled{opacity:.35}
+ .chr .cx [data-cx]{color:var(--bad)}
+ @media (min-width:700px){.chr{flex-wrap:nowrap}.chr input[data-cn]{flex:1 1 200px}.chr .cw.sel{flex:1 1 220px}.chr .cw.kw{flex:1 1 160px}.chr .cx{margin-inline-start:auto}}`;document.head.appendChild(c)}
   if(!document.getElementById('tabcss')){const c=document.createElement('style');c.id='tabcss';c.textContent=`.stb{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}.stb button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}.stb button.on{background:linear-gradient(135deg,var(--pri),var(--pri2));border-color:var(--pri);color:#fff}.stb .hn{width:100%;font-size:13px;color:var(--ink);background:var(--card);border-radius:10px;padding:8px 10px}`;document.head.appendChild(c)}
-  const tabs=[...MQ.PROJ.map(p=>[p,MQ.NAMES[p]]),['x','بنود إضافية'],['i','عناصر مستقلة'],['o','ترتيب البنود']];
+  const tabs=[...MQ.PROJ.map(p=>[p,MQ.NAMES[p]]),['x','بنود إضافية'],['i','عناصر مستقلة'],['o','ترتيب البنود والسلاسل']];
   const bar=document.createElement('div');bar.className='stb';
   const show=t=>{MQ.setupTab=t;app.querySelectorAll('[data-tab]').forEach(d=>d.style.display=d.dataset.tab===t?'':'none');bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));const hn=bar.querySelector('.hn');if(hn)hn.style.display=t?'none':''};
   bar.innerHTML='<div class="hn">اختار المشروع أو القسم اللي عايز تعدّل فيه:</div>'+tabs.map(t=>`<button type="button" data-t="${t[0]}">${esc(t[1])}</button>`).join('');
@@ -327,10 +390,30 @@ function setupScreen(){
   app.insertBefore(bar,app.firstChild);show(MQ.setupTab||'')}
  const read=()=>{const c=MQ.cfg();document.querySelectorAll('[data-p]').forEach(d=>{const p=d.dataset.p;d.querySelectorAll('input[data-b]').forEach(i=>c[p].n[i.dataset.b]=Math.max(0,+i.value||0));c[p].fac=c[p].fac||{};c[p].lw=c[p].lw||{};d.querySelectorAll('input[data-fc]').forEach(i=>c[p].fac[i.dataset.fc]=Math.max(0,+i.value||0));d.querySelectorAll('input[data-lc]').forEach(i=>c[p].lw[i.dataset.lc]=Math.max(0,+i.value||0))});document.querySelectorAll('[data-i]').forEach(d=>{const e=c.ind.find(z=>String(z.id)===d.dataset.i);if(!e)return;e.name=d.querySelector('[data-in]').value.trim();e.p=d.querySelector('[data-ip]').value;e.grp=d.querySelector('[data-ig]').value;e.items=d.querySelector('[data-ii]').value.split('\n').map(s=>s.trim()).filter(Boolean)});return c};
  const xitem=(el,c)=>{const d=el.closest('[data-x]');return d?c.extra.find(z=>String(z.id)===d.dataset.x):null};
- app.onchange=e=>{const t=e.target;if(!t.dataset)return;const c=read();if(t.closest('[data-i]')){localStorage.setItem('rq_struct',JSON.stringify(c));const bx=t.closest('[data-i]');const ce=c.ind.find(z=>String(z.id)===bx.dataset.i);if(ce){bx.querySelector('.ih span').textContent=ce.name||'عنصر جديد';bx.querySelector('.ic').textContent=ce.items.length+' بند'}return}const x=xitem(t,c);if(!x)return;
+ app.onchange=e=>{const t=e.target;if(!t.dataset)return;
+  {const cr=t.closest('.chr');if(cr){const box=cr.closest('.chl'),k=box.dataset.k,L=MQ.chainOf(MQ.cfg(),k).map(x=>({id:x.id,n:x.n,k:x.k,a:x.a})),i=L.findIndex(x=>x.id===cr.dataset.id);
+    if(i<0)return;
+    if(t.dataset.cn!=null)L[i].n=(t.value||'').trim()||L[i].n;else if(t.dataset.ca!=null)L[i].a=t.value;else if(t.dataset.ck!=null)L[i].k=t.value;else return;
+    MQ.chainSave(k,L);
+    if(t.dataset.cn!=null)box.querySelectorAll('.chr').forEach(r=>r.querySelectorAll('select[data-ca] option').forEach(o=>{if(!o.value)return;const it=L.find(x=>x.id===o.value);if(it)o.textContent=it.n}));
+    return}}
+  const c=read();if(t.closest('[data-i]')){localStorage.setItem('rq_struct',JSON.stringify(c));const bx=t.closest('[data-i]');const ce=c.ind.find(z=>String(z.id)===bx.dataset.i);if(ce){bx.querySelector('.ih span').textContent=ce.name||'عنصر جديد';bx.querySelector('.ic').textContent=ce.items.length+' بند'}return}const x=xitem(t,c);if(!x)return;
   if(t.dataset.xn!=null)x.name=t.value.trim();else if(t.dataset.xg!=null)x.grp=t.value;else if(t.dataset.xa!=null)x.after=t.value;else return;
   localStorage.setItem('rq_struct',JSON.stringify(c))};
- app.onclick=e=>{const stp=e.target.closest('[data-step]');if(stp){MQ.bldStep(stp);return}
+ app.onclick=e=>{
+  {const add=e.target.closest('[data-cadd]');
+   if(add){const k=add.closest('.card').querySelector('.chl').dataset.k,L=MQ.chainOf(MQ.cfg(),k).map(x=>({id:x.id,n:x.n,k:x.k,a:x.a}));
+    L.push({id:k[0]+'u'+Date.now().toString(36),n:'بند جديد',k:'',a:L.length?L[L.length-1].id:''});
+    MQ.chainSave(k,L);setupScreen();return}
+   const cr=e.target.closest('.chr');
+   if(cr){const box=cr.closest('.chl'),k=box.dataset.k,L=MQ.chainOf(MQ.cfg(),k).map(x=>({id:x.id,n:x.n,k:x.k,a:x.a})),id=cr.dataset.id,i=L.findIndex(x=>x.id===id);
+    if(i<0)return;
+    if(e.target.closest('[data-cx]')){const gone=L.splice(i,1)[0];L.forEach(x=>{if(x.a===id)x.a=gone.a||''})}
+    else if(e.target.closest('[data-cu]')&&i>0){L.splice(i-1,0,L.splice(i,1)[0])}
+    else if(e.target.closest('[data-cd]')&&i<L.length-1){L.splice(i+1,0,L.splice(i,1)[0])}
+    else return;
+    MQ.chainSave(k,L);setupScreen();return}}
+  const stp=e.target.closest('[data-step]');if(stp){MQ.bldStep(stp);return}
   const mv=e.target.closest('[data-mv]');
   if(mv){const c=read();const arr=(c.order||MQ.BASE).slice();const lab=mv.dataset.lab,i=arr.indexOf(lab),j=i+(mv.dataset.mv==='up'?-1:1);
    if(i<0||j<0||j>=arr.length)return;arr.splice(j,0,arr.splice(i,1)[0]);c.order=arr;localStorage.setItem('rq_struct',JSON.stringify(c));MQ.setOrder(arr);setupScreen();return}
