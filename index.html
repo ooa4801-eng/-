@@ -240,6 +240,61 @@ body.pm{background:var(--bg)}
 /* نوافذ */
 .ov{position:fixed;inset:0;z-index:90;background:rgba(9,16,28,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:14px}
 @media (prefers-color-scheme:dark){.ov{background:rgba(4,8,14,.7)}}
+/* ===== تخطيط الشاشات العريضة (15.5.34) ===== */
+.fld{min-width:0}
+.hhead{display:none}
+.hist{min-width:0}
+.hist .hc{display:none}
+@media (min-width:1024px){
+  main{max-width:1180px;padding:20px 24px calc(34px + env(safe-area-inset-bottom))}
+  header{padding-inline:max(24px,calc((100vw - 1180px)/2 + 24px))}
+  header h1{font-size:19px}
+  header button{font-size:14px;padding:9px 16px}
+  #g.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .btn-card{min-height:78px;padding:16px 18px}
+  .actions{max-width:780px}
+  .wsm{max-width:680px}
+  /* السجل كجدول */
+  #g.histg{display:block}
+  .hhead{display:grid;grid-template-columns:104px 150px minmax(0,1fr) 180px 88px 70px 86px 72px;gap:10px;align-items:center;
+    padding:10px 16px;font-size:12.5px;font-weight:800;color:var(--mut);background:var(--card2);
+    border:1px solid var(--line);border-radius:var(--r-md);margin-bottom:8px;position:sticky;top:72px;z-index:6}
+  .hhead>div:last-child{grid-column:6/9;text-align:center}
+  #g.histg>.card.hist{display:grid;grid-template-columns:104px 150px minmax(0,1fr) 180px 88px 70px 86px 72px;gap:10px;
+    align-items:center;padding:10px 16px;margin-bottom:8px;transition:box-shadow .15s ease,border-color .15s ease}
+  #g.histg>.card.hist:hover{box-shadow:var(--sh-2);border-color:color-mix(in srgb,var(--pri) 30%,var(--line))}
+  #g.histg>.card.hist>.t{display:none}
+  #g.histg>.card.hist>.hc{display:block;min-width:0;font-size:13.5px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #g.histg>.card.hist>.c-date,#g.histg>.card.hist>.c-loc{color:var(--mut);font-size:13px}
+  #g.histg>.card.hist>.c-date{direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+  #g.histg>.card.hist>.c-type b{display:block;font-size:13.5px;line-height:1.35}
+  #g.histg>.card.hist>.c-type small{display:block;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #g.histg>.card.hist>.c-ser{font-variant-numeric:tabular-nums;font-weight:800}
+  #g.histg>.card.hist>button{width:100%;padding:7px 6px;font-size:12.5px;min-height:34px;white-space:nowrap}
+  /* الفورم: عمودين + معاينة جانبية */
+  #app.fm{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:14px 18px;align-items:start}
+  #app.fm>.card,#app.fm>.actions,#app.fm>p.note{grid-column:1;max-width:none}
+  #app.fm>.pv{grid-column:2;grid-row:1/span 8;position:sticky;top:74px;margin-top:0}
+  #app.fm>.fcard{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;align-items:start}
+  #app.fm>.fcard>.row{grid-column:1/-1}
+  #app.fm>.fcard>#rqpv,#app.fm>.fcard>#dupbox{grid-column:1/-1}
+  #app.fm>.fcard>.fld-desc{grid-column:1/-1}
+  #app.fm>.fcard textarea{min-height:150px}
+  /* إعداد الهيكل وترتيب البنود */
+  body .stb{gap:8px}
+  body .stb button{padding:9px 14px}
+  .ord{max-width:820px;margin-inline:auto}
+  .ordr{padding:10px 12px}
+  .ordr .b button{width:42px;height:42px;font-size:16px}
+}
+@media (min-width:1400px){
+  main{max-width:1320px}
+  header{padding-inline:max(24px,calc((100vw - 1320px)/2 + 24px))}
+  #g.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #app.fm{grid-template-columns:minmax(0,1fr) 480px}
+}
+@media print{#app.fm{display:block}#app.fm>.pv{position:static}.hhead{display:none}}
+
 @media print{header,.actions,.toast,.crumb,.note{display:none!important}body{background:#fff}main{max-width:none;padding:0}.card{box-shadow:none;border:0}}
 </style>
 </head>
@@ -531,7 +586,7 @@ const stack=[];let deferredInstall=null;const isIOS=/iphone|ipad|ipod/i.test(nav
 function go(fn,title,push=true){if(push&&cur)stack.push(cur);cur={fn,title};show()}
 let cur=null;
 const MGR=!!MGRP||/[?&#]manager\b/.test(location.search+location.hash)||/manager\.html$/.test(location.pathname);
-function show(){document.body.classList.toggle('pm',/^pm/.test(cur.fn.name));document.body.classList.toggle('sub',stack.length>0);$('#title').textContent=cur.title;$('#back').hidden=!stack.length;app.oninput=null;app.innerHTML='';cur.fn();window.scrollTo(0,0)}
+function show(){document.body.classList.toggle('pm',/^pm/.test(cur.fn.name));document.body.classList.toggle('sub',stack.length>0);$('#title').textContent=cur.title;$('#back').hidden=!stack.length;app.oninput=null;app.className='';app.innerHTML='';cur.fn();window.scrollTo(0,0)}
 $('#back').onclick=()=>{cur=stack.pop();show()};
 $('#bSet').onclick=()=>go(settings,'أرقام الطلبات');
 $('#bHist').onclick=()=>go(history,'السجل');
@@ -548,7 +603,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.33 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.34 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){
@@ -717,15 +772,16 @@ function editFloor(e){
 function formScreen(f,init,edit){
   RQ.man={};
   const v=Object.assign({serial:nextSerial(f),date:today(),mark:f.mark0},Object.fromEntries(f.fields.filter(x=>x.kind==='text').map(x=>[x.k,(x.opts&&(st.hist.find(h=>h.id===f.id&&h.v[x.k])||{v:{}}).v[x.k])||x.def_||''])),init||{});
-  let h=(edit?`<div class="card infobox"><b>✏️ بتعدّل طلب رقم ${esc(edit.v.serial)}</b><br><small>عدّل اللي عايزه، وبعدين مشاركة أو تحميل، والتعديل بيتحفظ في السجل.</small></div>`:'')+`<div class="card"><div class="row"><div><label>رقم الطلب</label><input id="f_serial" ${/^\d+$/.test(String(v.serial))?'type="number" inputmode="numeric"':'type="text"'} value="${v.serial}"></div><div><label>التاريخ</label><input id="f_date" type="date" value="${v.date}"></div></div>`;
-  if(f.marks){h+=`<label>نوع الأعمال (العلامة السودا)</label><select id="f_mark"><option value="elec">كهرباء</option><option value="mech">ميكانيكا</option></select>`}
+  let h=(edit?`<div class="card infobox"><b>✏️ بتعدّل طلب رقم ${esc(edit.v.serial)}</b><br><small>عدّل اللي عايزه، وبعدين مشاركة أو تحميل، والتعديل بيتحفظ في السجل.</small></div>`:'')+`<div class="card fcard"><div class="row"><div><label>رقم الطلب</label><input id="f_serial" ${/^\d+$/.test(String(v.serial))?'type="number" inputmode="numeric"':'type="text"'} value="${v.serial}"></div><div><label>التاريخ</label><input id="f_date" type="date" value="${v.date}"></div></div>`;
+  if(f.marks){h+=`<div class="fld"><label>نوع الأعمال (العلامة السودا)</label><select id="f_mark"><option value="elec">كهرباء</option><option value="mech">ميكانيكا</option></select></div>`}
   for(const fl of f.fields.filter(x=>x.kind==='text')){
-    h+=`<label>${fl.label}</label>`+(fl.opts?`<select id="f_${fl.k}">${fl.opts.map(o=>`<option ${o===v[fl.k]?'selected':''}>${o}</option>`).join('')}</select>`:fl.single?`<input id="f_${fl.k}" value="${esc(v[fl.k])}">`:`<textarea id="f_${fl.k}" placeholder="اكتب هنا...">${esc(v[fl.k])}</textarea>`);
+    h+=`<div class="fld${fl.k==='desc'?' fld-desc':''}"><label>${fl.label}</label>`+(fl.opts?`<select id="f_${fl.k}">${fl.opts.map(o=>`<option ${o===v[fl.k]?'selected':''}>${o}</option>`).join('')}</select>`:fl.single?`<input id="f_${fl.k}" value="${esc(v[fl.k])}">`:`<textarea id="f_${fl.k}" placeholder="اكتب هنا...">${esc(v[fl.k])}</textarea>`);
     const prev=[...new Set(st.hist.filter(x=>x.id===f.id&&x.v[fl.k]).map(x=>x.v[fl.k]))].slice(0,4);
     if(prev.length&&!fl.opts)h+=`<div class="chips" data-k="${fl.k}">`+prev.map(t=>`<button class="chip" type="button">${esc(t.replace(/\n/g,' '))}</button>`).join('')+'</div>';
+    h+='</div>';
   }
   h+=`</div><div id="rqpv"></div><div id="dupbox"></div><div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="prt">طباعة</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div><p class="note">رقم الطلب بيتحفظ تلقائياً بعد الإنشاء، والطلب الجاي هيكمل منه.</p>`;
-  app.innerHTML=h;
+  app.innerHTML=h;app.className='fm';
   if(f.marks)$('#f_mark').value=v.mark||f.mark0;
   const flSel=$('#f_fl')?'#f_fl':(f.id==='s1718-pour'?'#f_loc':null);let flMan=!!(init&&(init.fl||init.loc));const get=()=>{const o={serial:$('#f_serial').value.trim(),date:$('#f_date').value};if(f.marks)o.mark=$('#f_mark').value;f.fields.filter(x=>x.kind==='text').forEach(x=>o[x.k]=$('#f_'+x.k).value);if(o.desc!=null&&!f.id.endsWith('pour')&&!v.raw){try{o.desc=RQ.read(f,o).line}catch(e){}}return o};
   let tm;let ck=0;const chk=async()=>{const id=++ck;try{const v=get(),L=await dupLog(f,v);if(id!==ck)return;$('#dupbox').innerHTML=dupHtml(L.concat(dupFind(f,v,$('#f_serial').value.trim())))}catch(e){}};const draw=()=>{chk();render(f,get(),$('#cv'))};
@@ -754,7 +810,7 @@ function formScreen(f,init,edit){
 }
 function history(){
   if(!st.hist.length){app.innerHTML='<div class="card">لسه مفيش طلبات اتعملت.</div>';return}
-  app.innerHTML='<div class="grid" id="g"></div>';
+  app.innerHTML='<div class="grid histg" id="g"></div>';
   hdraw('');
 }
 function hdraw(q){
@@ -765,11 +821,18 @@ function hdraw(q){
     const ds=list.map(e=>e.v.date).filter(Boolean).sort();
     hn.textContent=list.length?('لقيت '+list.length+' طلب · آخر واحد '+fmtDate(ds[ds.length-1])+(list.length>1?' · أول واحد '+fmtDate(ds[0]):'')):'مفيش طلب بالوصف ده';}
   else hn.textContent='';
+  {const hd=document.createElement('div');hd.className='hhead';
+   hd.innerHTML='<div>التاريخ</div><div>النوع</div><div>الوصف</div><div>المكان</div><div>السريال</div><div>إجراءات</div>';
+   g.appendChild(hd)}
   for(const e of list.slice(0,80)){
     const f=FORMS.find(x=>x.id===e.id);if(!f)continue;
     const d=document.createElement('div');d.className='card hist';
     const desc=fixPre(f,(e.v.desc||e.v.elem||'').replace(/\n/g,' '));
-    d.innerHTML=`<div class="t"><b>${PROJ[f.proj]} – ${f.type} – ${esc(e.v.serial)}</b><small>${fmtDate(e.v.date)} · ${esc(desc)}</small></div><button>فتح</button><button class="ed" style="background:var(--priweak)">تعديل</button><button class="del" style="color:var(--bad)">حذف</button>`;
+    const loc=cl([e.v.loc,e.v.bld,e.v.fl].filter(Boolean).join(' · '));
+    d.innerHTML=`<div class="t"><b>${PROJ[f.proj]} – ${f.type} – ${esc(e.v.serial)}</b><small>${fmtDate(e.v.date)} · ${esc(desc)}</small></div>`
+      +`<div class="hc c-date" dir="ltr">${fmtDate(e.v.date)}</div><div class="hc c-type"><b>${esc(f.type)}</b><small>${esc(PROJ[f.proj])}</small></div>`
+      +`<div class="hc c-desc" title="${esc(desc)}">${esc(desc)}</div><div class="hc c-loc">${esc(loc)}</div><div class="hc c-ser">${esc(e.v.serial)}</div>`
+      +`<button>فتح</button><button class="ed" style="background:var(--priweak)">تعديل</button><button class="del" style="color:var(--bad)">حذف</button>`;
     
     d.querySelector('.ed').onclick=()=>go(()=>formScreen(f,Object.assign({},e.v),e),'تعديل – '+PROJ[f.proj]+' – '+f.type);
     d.querySelector('button').onclick=()=>go(()=>formScreen(f,Object.assign({},e.v,{serial:nextSerial(f),date:today()})),PROJ[f.proj]+' – '+f.type);
@@ -1163,8 +1226,12 @@ RQ.need=f=>{const k=f.id.slice(f.proj.length+1);
   const bld=f.proj==='s22'||(f.proj==='jac'&&['arch','elec','mech'].includes(k));
   const floor=(f.proj==='jac'&&k==='arch')||f.proj==='s1718'||(f.proj==='m37'&&k!=='pour')||(f.proj==='s22'&&k==='arch');
   return{floor,bld}};
+const stripPM=t=>cl(String(t||'')
+  .replace(/مدير\s*(?:ال)?\s*مشروع\s*م\s*\/\s*[^\n،,·|\\\/]{0,40}/g,' ')
+  .replace(/مدير\s*(?:ال)?\s*مشروع\s*[:：]\s*(?:م\s*\/\s*)?[^\n،,·|\\\/]{0,40}/g,' ')
+  .replace(/مدير\s*(?:ال)?\s*مشروع/g,' '));
 RQ.read=(f,v)=>{
-  const raw=cl(v.desc||'');
+  const raw=stripPM(cl(v.desc||''));
   let s=RQN(raw);{let g=0;while(g++<8&&RQPFX.test(s))s=cl(s.replace(RQPFX,''))}
   s=s.replace(/^[اأإ]ذن\s*صب\s*/,'').replace(/^صب\s+/,'');
   const pm0=/^(تسليم|استلام)\s*[اأإ]?عمال/.exec(RQN(raw));
@@ -1369,7 +1436,7 @@ function ex37(e,vt){
   if(e.cpr){e.floor=v||e.floor;e.loc=''}else{e.loc=v||e.loc}
 }
 function exDesc(f,v){
-  const d=cl(v.desc||''),el=cl(v.elem||''),lc=cl(v.loc||'');
+  const d=stripPM(cl(v.desc||'')),el=cl(v.elem||''),lc=cl(v.loc||'');
   if(f.id.endsWith('pour')){
     if(d&&el&&!/صب/.test(d))return rqBrk(fixPre(f,el+' '+d));
     if(d)return rqBrk(fixPre(f,d));
@@ -1896,7 +1963,7 @@ function syncChip(){
   b.textContent=!syncOn()?'☁️ المزامنة مش مفعّلة – اضغط للتفعيل':syncErr?'⚠️ '+syncErr:st.sync?'☁️ اتزامن '+new Date(st.sync).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})+' – اضغط للمزامنة':'☁️ اضغط للمزامنة';
 }
 function syncCard(){
-  app.insertAdjacentHTML('afterbegin',`<div class="card" style="margin-bottom:12px"><b>☁️ المزامنة بين الأجهزة</b>
+  app.insertAdjacentHTML('afterbegin',`<div class="card wsm" style="margin-bottom:12px"><b>☁️ المزامنة بين الأجهزة</b>
   <p class="note" style="color:var(--mut);text-shadow:none">الريكوستات والأرقام وعلامات «اتصدّر» بتتزامن بين الموبايل والكمبيوتر (مشفّرة). اكتب نفس التوكن ونفس كلمة السر على كل جهاز.</p>
   <label>توكن GitHub</label><input id="s_tk" type="text" class="nopm" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore value="${esc(st.tk||'')}" placeholder="github_pat_...">
   <label>كلمة سر المزامنة (اختارها طويلة – نفسها على كل جهاز)</label><input id="s_pw" type="text" class="nopm" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore value="${esc(st.spw||'')}">
