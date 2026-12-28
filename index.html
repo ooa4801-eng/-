@@ -292,22 +292,54 @@ async function bulkRun(jobs,mode,one,prog){
   for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);await new Promise(r=>setTimeout(r,500))}
   return true;
 }
-function bulkDialog(jobs,opt){
-  opt=opt||{};const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:center;justify-content:center;padding:14px';
-  ov.innerHTML=`<div class="card" style="width:100%;max-width:420px;max-height:90vh;overflow:auto;margin:0"><b style="font-size:17px">${esc(opt.title||'كل الطلبات')}</b><br><small>${jobs.length} طلب · بالترتيب من الأقدم للأحدث. الأرقام اللي بتكمّل من آخر رقم عندك.</small>
-  <div style="max-height:32vh;overflow:auto;margin:8px 0;font-size:13px;border:1px solid var(--line);border-radius:8px">${jobs.map(j=>`<div style="padding:5px 8px;border-bottom:1px solid var(--line)"><b>${esc(j.v.serial)}</b> · ${esc((j.v.desc||((j.v.loc||'')+' '+(j.v.elem||''))).replace(/\\n/g,' ').slice(0,90))}</div>`).join('')}</div>
-  <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="bk_one" style="width:auto"> ملف PDF واحد فيه كل الطلبات (للمشاركة والتحميل)</label>
-  <div id="bk_pg" style="min-height:18px;font-size:13px;color:var(--mut)"></div>
-  <div class="actions" style="margin-top:6px"><button class="primary full" id="bk_share">مشاركة الكل (واتساب)</button><button class="secondary" id="bk_dl">تحميل الكل</button><button class="secondary" id="bk_prt">طباعة الكل</button><button class="secondary" id="bk_x">إلغاء</button></div></div>`;
-  document.body.appendChild(ov);let busy=false;const pg=ov.querySelector('#bk_pg');
-  const btns=[...ov.querySelectorAll('button')];
-  const run=async mode=>{if(busy)return;busy=true;btns.forEach(b=>b.disabled=true);
-    try{const ok=await bulkRun(jobs,mode,ov.querySelector('#bk_one').checked,t=>pg.textContent=t);
-      if(ok){bulkRecord(jobs);toast('تم – '+jobs.length+' طلب');ov.remove();opt.onDone&&opt.onDone(jobs)}else pg.textContent=''}
+function bulkDialog(all,opt){
+  opt=opt||{};let sel='*',stage=0;const sub=()=>sel==='*'?all:all.filter(j=>j.g===sel);
+  if(!document.getElementById('bkcss')){const c=document.createElement('style');c.id='bkcss';c.textContent=`
+  .bk{position:fixed;inset:0;background:rgba(10,18,30,.62);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
+  .bk .pn{width:100%;max-width:440px;max-height:94vh;display:flex;flex-direction:column;background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+  .bk .hd{background:linear-gradient(135deg,#0f3d6e,#1d5fa8);color:#fff;padding:14px 16px}.bk .hd b{font-size:17px}.bk .hd small{display:block;opacity:.85;margin-top:3px;line-height:1.6}
+  .bk .bd{padding:12px 14px;overflow:auto;flex:1}
+  .bk .warn{background:#fff7e6;border:1px solid #f0c36d;color:#7a4b00;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.6;margin-bottom:8px}
+  .bk .ls{border:1px solid var(--line);border-radius:12px;overflow:hidden;max-height:34vh;overflow-y:auto}
+  .bk .rw{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}.bk .rw:last-child{border:0}
+  .bk .bsr{width:auto!important;flex:none;background:var(--pri);color:#fff;border-radius:8px;padding:2px 8px;font-weight:800;font-size:13px;min-width:44px;text-align:center;flex:none;direction:ltr}
+  .bk .rw .tx{flex:1;line-height:1.5}.bk .rw .dt{color:var(--mut);font-size:12px;white-space:nowrap}
+  .bk .ft{padding:12px 14px;border-top:1px solid var(--line);background:var(--card)}
+  .bk .ft .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .bk .bt{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+  .bk .bt.p{background:#15803d;border-color:#15803d;color:#fff;width:100%;font-size:16px}.bk .bt.d{background:var(--pri);border-color:var(--pri);color:#fff;width:100%}
+  .bk .bt:disabled{opacity:.5}`;document.head.appendChild(c)}
+  const ov=document.createElement('div');ov.className='bk';
+  const gs=[...new Set(all.map(j=>j.g).filter(Boolean))];
+  ov.innerHTML=`<div class="pn"><div class="hd"><b>${esc(opt.title||'كل الطلبات')}</b><small id="bk_sm"></small></div><div class="bd">
+  <div class="warn">معاينة فقط: الأرقام دي مؤقتة، ومفيش رقم هيتحجز ولا حاجة هتتسجل إلا بعد ما تأكد بنفسك بعد المشاركة أو الطباعة.</div>
+  ${gs.length>1?`<label style="margin:2px 0 4px;display:block;font-size:13px;color:var(--mut)">التخصص</label><div class="chips" id="bk_g" style="margin-bottom:8px"></div>`:''}
+  <div class="ls" id="bk_ls"></div>
+  <label style="display:flex;gap:8px;align-items:center;margin:10px 0 2px;font-size:14px"><input type="checkbox" id="bk_one" style="width:auto"> ملف PDF واحد فيه كل الطلبات (للمشاركة والتحميل)</label></div>
+  <div class="ft"><div id="bk_pg" style="min-height:18px;font-size:13px;color:var(--mut);text-align:center"></div><div id="bk_ac"></div></div></div>`;
+  document.body.appendChild(ov);let busy=false;const pg=ov.querySelector('#bk_pg'),ac=ov.querySelector('#bk_ac');
+  const fd=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');return m?m[3]+'/'+m[2]+'/'+m[1]:(d||'')};
+  const paint=()=>{const J=sub();if(opt.alloc)opt.alloc(J);
+    ov.querySelector('#bk_sm').textContent=J.length+' طلب · مرتّبين من الأقدم للأحدث'+(J.length>40?' · العدد كبير، الأفضل ملف PDF واحد':'');
+    ov.querySelector('#bk_ls').innerHTML=J.map(j=>`<div class="rw"><span class="bsr">${esc(j.v.serial)}</span><span class="tx">${esc((j.v.desc||((j.v.loc||'')+' '+(j.v.elem||''))).replace(/\n/g,' ').slice(0,110))}</span><span class="dt">${esc(fd(j.v.date))}</span></div>`).join('')||'<div class="rw">مفيش طلبات</div>';
+    const gc=ov.querySelector('#bk_g');if(gc){const chip=(k,t,n)=>`<button class="chip" data-g="${esc(k)}" style="${sel===k?'background:var(--pri);color:#fff;border-color:var(--pri)':''}">${esc(t)} (${n})</button>`;
+      gc.innerHTML=chip('*','الكل',all.length)+gs.map(g=>chip(g,g,all.filter(j=>j.g===g).length)).join('');
+      gc.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{if(busy||stage)return;sel=b.dataset.g;paint()})}};
+  const step1=()=>{stage=0;ov.querySelector('.warn').style.display='';ov.querySelector('#bk_one').parentElement.style.display='';
+    ac.innerHTML=`<button class="bt p" id="bk_share">📤 مشاركة الكل (واتساب)</button><div class="g2"><button class="bt" id="bk_dl">⬇ تحميل الكل</button><button class="bt" id="bk_prt">🖨 طباعة الكل</button></div><button class="bt" id="bk_x" style="width:100%;margin-top:8px">إلغاء</button>`;
+    ac.querySelector('#bk_share').onclick=()=>run('share');ac.querySelector('#bk_dl').onclick=()=>run('dl');ac.querySelector('#bk_prt').onclick=()=>run('print');
+    ac.querySelector('#bk_x').onclick=()=>{if(!busy)ov.remove()};pg.textContent=''};
+  const step2=()=>{stage=1;ov.querySelector('.warn').innerHTML='اتنفّذ الإخراج. اتأكد إن الطلبات وصلت أو اتطبعت. <b>مفيش حاجة اتسجلت لسه.</b> لما تأكد، كل طلب بياخد رقمه المعروض وبيتسجل ويتعلّم «خلص» في الناقص.';
+    ac.innerHTML=`<button class="bt p" id="bk_ok">✔ تأكيد وتسجيل ${sub().length} طلب بأرقامهم</button><div class="g2"><button class="bt" id="bk_re">إعادة الإخراج</button><button class="bt" id="bk_no">مش دلوقتي (من غير تسجيل)</button></div>`;
+    ac.querySelector('#bk_ok').onclick=()=>{const J=sub();bulkRecord(J);toast('اتسجّل '+J.length+' طلب');ov.remove();opt.onDone&&opt.onDone(J)};
+    ac.querySelector('#bk_re').onclick=()=>{ov.querySelector('.warn').innerHTML='معاينة فقط: الأرقام دي مؤقتة، ومفيش رقم هيتحجز ولا حاجة هتتسجل إلا بعد ما تأكد بنفسك بعد المشاركة أو الطباعة.';step1()};
+    ac.querySelector('#bk_no').onclick=()=>ov.remove();pg.textContent=''};
+  paint();step1();
+  const run=async mode=>{if(busy)return;const J=sub();if(!J.length)return;busy=true;const bs=[...ov.querySelectorAll('button')];bs.forEach(b=>b.disabled=true);
+    try{const ok=await bulkRun(J,mode,ov.querySelector('#bk_one').checked,t=>pg.textContent=t);
+      if(ok)step2();else pg.textContent=''}
     catch(e){pg.textContent='حصل خطأ: '+(e.message||e)}
-    finally{busy=false;btns.forEach(b=>b.disabled=false)}};
-  ov.querySelector('#bk_share').onclick=()=>run('share');ov.querySelector('#bk_dl').onclick=()=>run('dl');ov.querySelector('#bk_prt').onclick=()=>run('print');
-  ov.querySelector('#bk_x').onclick=()=>{if(!busy)ov.remove()};
+    finally{busy=false;[...ov.querySelectorAll('button')].forEach(b=>b.disabled=false)}};
 }
 async function deliver(f,v,mode){
   if(mode==='print')return printForm(f,v);
@@ -345,7 +377,7 @@ function home(){
     b.innerHTML=`<span class="bc">${lg(PL[p])}<span><b>${PROJ[p]}</b></span></span><span class="n">${n} نماذج</span>`;
     b.onclick=()=>go(()=>project(p),PROJ[p]);$('#g').appendChild(b);
   }
-  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.27 · السريال حسب تاب اللوج';app.appendChild(vv);
+  const vv=document.createElement('p');vv.className='note';vv.style.textAlign='center';vv.textContent='الإصدار 15.5.30 · السريال حسب تاب اللوج';app.appendChild(vv);
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();$('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
 function project(p){

@@ -18,6 +18,7 @@ MQ.DEF=()=>{const o=MQ.ord,R=(a,b)=>Array.from({length:b-a+1},(_,i)=>o(a+i));
  m40:{floors:[],res:[],n:{},bn:{}}}};
 MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}catch(e){}const d=MQ.DEF();for(const p in d)if(!s[p])s[p]=d[p];else{for(const k in d[p])if(s[p][k]==null)s[p][k]=d[p][k]}
  if(!Array.isArray(s.extra))s.extra=[{id:'ceramic',name:'سيراميك',after:'سيلر',grp:'معماري',on:{}}];
+ if(!Array.isArray(s.ind))s.ind=[];
  return s};
 MQ.NOWET={s22:['PODIUM','البدروم'],s1718:['PODIUM','البدروم'],m37:['البدروم','GR','الميزانين'],jac:['البدروم','الجراج']};
 MQ.WET=['تغذية','عزل وجه 1','عزل وجه 2','اختبار العزل','صرف'];
@@ -168,7 +169,13 @@ MQ.runFac=(p,rows,cfg)=>{const out=[],{u}=MQ.prepFac(p,rows,cfg),G={};
    out.push({p,b:x.b,f:S.f,kind:x.kind,wk:S.wk,lab:it[0],miss:[x.k],grp:'معماري',due:d})})}
  return out};
 MQ.facBad=(p,rows,cfg)=>MQ.prepFac(p,rows,cfg).bad;
-MQ.run=(p,rows,cfg)=>{const o=MQ.run0(p,rows,cfg);if(MQ.CLUBS[p])return o;const f=MQ.runFac(p,rows,cfg);f.forEach(z=>z.text=MQ.sent(z,cfg));return o.concat(f)};
+MQ.runInd=(p,rows,cfg)=>{const out=[];
+ (cfg.ind||[]).forEach(e=>{if(e.p!==p||!e.name||!(e.items||[]).length)return;const en=MQ.NORM(e.name);if(!en)return;
+  const ers=rows.filter(r=>r.s.includes(en));
+  e.items.forEach(it=>{const nm=MQ.NORM(it);if(!nm)return;if(ers.some(r=>r.s.includes(nm)))return;
+   out.push({p,b:'',f:'عناصر',lab:it,kind:'ind',ename:e.name,miss:null,grp:e.grp||'ميكانيكا',due:'',text:`${e.name} ملوش ريكوست ${it}.`})})});
+ return out};
+MQ.run=(p,rows,cfg)=>{const o=MQ.run0(p,rows,cfg);const ind=MQ.runInd(p,rows,cfg);if(MQ.CLUBS[p])return o.concat(ind);const f=MQ.runFac(p,rows,cfg);f.forEach(z=>z.text=MQ.sent(z,cfg));return o.concat(f,ind)};
 MQ.bname=(p,b,cfg)=>{const n=(cfg[p].bn||{})[b];if(n)return n;return b};
 MQ.floorTxt=f=>f==='واجهات'||f==='مناور'?'':f==='PODIUM'?'البوديوم':f==='الخدمات'?'الخدمات':f==='البدروم'?'البدروم':f==='الجراج'?'الجراج':f==='الميزانين'?'الميزانين':'الدور '+MQ.FN[f];
 MQ.sent=(o,cfg)=>{
@@ -211,6 +218,7 @@ MQ.draft=(o,cfg,logs,ctr)=>{
  else{ // s1718
   if(pour)init={loc:fn,elem:elem,desc:'عمارة '+o.b};
   else init={bld:o.b,fl:o.f,desc:`${word}${apt} ${fn}`.replace(/\s+/g,' ').trim()}}
+ if(o.kind==='ind'){init={desc:`تسليم اعمال ${o.lab} ${o.ename}`.replace(/\s+/g,' ').trim()}}
  if(ff.mark)init.mark=ff.mark;
  const ex=exTarget(f.id,ff.mark),sheet=ex&&ex.sheet,sl=(logs&&logs.sheets[sheet])||[];
  let date=o.due||today(),serial=null;
@@ -236,33 +244,68 @@ function missingHome(){
  add('الطلبات المعلقة','كل الريكوستات اللي حالتها معلّق في كل المشاريع · اختار واطبع PDF واحد',()=>go(pendingScreen,'الطلبات المعلقة'),'#b45309');
  add('إعداد الهيكل','الأدوار والشقق وترتيب البنود',()=>go(setupScreen,'إعداد الهيكل'),'#6b7280');
 }
+
+/* ===== كروت المباني في إعداد الهيكل ===== */
+MQ.bldHtml=(p,b,name,n,fc,lc)=>{
+ if(!document.getElementById('bldcss')){const c=document.createElement('style');c.id='bldcss';c.textContent=`
+ .hint-s{font-size:13px;color:var(--mut);margin:4px 0 6px;line-height:1.7}
+ .bld{border:1px solid var(--line);border-radius:14px;background:var(--card);margin:10px 0;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+ .bld .bh{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(135deg,#0f3d6e,#1d5fa8);color:#fff}
+ .bld .bn{font-weight:800;font-size:16px}.bld .bs{margin-inline-start:auto;font-size:12px;opacity:.9;text-align:left}
+ .bld .sx{padding:10px 12px;border-top:1px solid var(--line)}.bld .sx:first-of-type{border-top:0}
+ .bld .sh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+ .bld .sh i{width:10px;height:10px;border-radius:3px;display:inline-block}
+ .bld .sh .cnt{background:var(--bg);border-radius:999px;padding:1px 10px;font-size:13px;font-weight:800}
+ .bld .sh .sp{margin-inline-start:auto;display:flex;gap:6px}
+ .bld .sb{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:22px;font-weight:800;line-height:1;cursor:pointer}
+ .bld .sb:disabled{opacity:.35}.bld .sb:active{transform:scale(.94)}
+ .bld .tls{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+ .bld .tl{width:48px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 10%,transparent);border-radius:10px;text-align:center;padding:4px 0 5px}
+ .bld .tl small{display:block;font-size:10.5px;color:var(--mut);line-height:1.3}.bld .tl b{font-size:18px;color:var(--ink);line-height:1.2}
+ .bld .none{font-size:13px;color:var(--mut)}`;document.head.appendChild(c)}
+ const sect=(attr,k,n,title,word,col,lim)=>`<div class="sx" style="--c:${col}"><div class="sh"><i style="background:${col}"></i><span>${title}</span><span class="cnt">${n}</span><span class="sp"><button type="button" class="sb" data-step="${k}" data-d="-1" ${n<=0?'disabled':''} aria-label="نقص">−</button><button type="button" class="sb" data-step="${k}" data-d="1" ${n>=lim?'disabled':''} aria-label="زيادة">+</button></span></div><div class="tls">${n?Array.from({length:n},(_,i)=>`<div class="tl"><small>${word}</small><b>${i+1}</b></div>`).join(''):'<span class="none">مفيش</span>'}</div><input type="hidden" ${attr}="${esc(b)}" value="${n}"></div>`;
+ return `<div class="bld" data-bld="${esc(b)}" data-pp="${p}"><div class="bh"><span class="bn">${esc(name)}</span><span class="bs">${n} شقة في الدور · ${fc} واجهة · ${lc} منور</span></div>`+
+  sect('data-b','n',n,'الشقق (في كل دور سكني)','شقة','#1d7a4b',40)+sect('data-lc','lc',lc,'المناور','منور','#b45309',20)+sect('data-fc','fc',fc,'الواجهات','واجهة','#1d5fa8',30)+'</div>'};
+MQ.bldStep=(st)=>{const bx=st.closest('.bld');if(!bx)return;const g=a=>+(bx.querySelector('input['+a+']').value)||0;
+ const v={n:g('data-b'),lc:g('data-lc'),fc:g('data-fc')};const lim={n:40,lc:20,fc:30}[st.dataset.step];
+ v[st.dataset.step]=Math.max(0,Math.min(lim,v[st.dataset.step]+(+st.dataset.d)));
+ const nm=bx.querySelector('.bn').textContent;const tmp=document.createElement('div');tmp.innerHTML=MQ.bldHtml(bx.dataset.pp,bx.dataset.bld,nm,v.n,v.fc,v.lc);bx.replaceWith(tmp.firstElementChild)};
 function setupScreen(){
  const cfg=MQ.cfg();let h='';
  h+=`<div class="card"><b>ترتيب البنود (السلسلة)</b><div style="font-size:13px;line-height:1.9;margin-top:6px">نجارة / حدادة / إذن صب أعمدة ← السقف ← قد المباني ← رفع المباني ← طرطشة وفايبر ← بؤج وأوتار ← (علب ومواسير وشدادات + صرف التكييف) ← ملو المحارة ← معجون ← سيلر<br><b>سلسلة المياه:</b> تغذية ← عزل وجه 1 ← عزل وجه 2 ← اختبار العزل ← صرف (مستقلة عن المحارة، ومش بتتطلب في البدروم والجراج).<br><b>الواجهات:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← تركيب GRC ← معالجة GRC ← دهان سيلر ← دهان مادة حوائط وGRC ← دهانات GRC (وتركيب طوب سورناجة وقرميد السطح مستقلين). <b>المناور:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← دهان مادة. نفس البنود على كل الواجهات وكل المناور.<br>أي بند بيتحسب ناقص بس لو فيه خطوة بعده في نفس السلسلة اتطلبت.</div></div>`;
  for(const p of MQ.PROJ){const s=cfg[p];
   if(MQ.CLUBS[p]){h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><div style="font-size:13px;line-height:1.8;margin-top:4px">نادي: مفيش أماكن معرّفة. التقرير بيتابع اللوج كله بنفس ترتيب البنود، وبيطلع أي بند معروف اتنسى وفي بنود بعده اتعملت. أي ريكوست لشغل مش من البنود المعروفة (طرق، أسفلت، نجيل، تنسيق حدائق...) بيتجاهل تماماً.</div></div>`;continue}
-  h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><label>المباني / الزونات: عدد الشقق في الدور (0 = من غير شقق) + عدد الواجهات + عدد المناور (لكل مبنى أو زون)</label>`;
-  for(const b in s.n)h+=`<div class="row" style="align-items:center"><div>${esc(MQ.bname(p,b,cfg)||b)}</div><div><input type="number" inputmode="numeric" data-b="${esc(b)}" value="${s.n[b]}"></div></div><div class="row" style="align-items:center;margin:-4px 0 8px"><div><small>عدد الواجهات</small><input type="number" inputmode="numeric" data-fc="${esc(b)}" value="${(s.fac||{})[b]||0}"></div><div><small>عدد المناور</small><input type="number" inputmode="numeric" data-lc="${esc(b)}" value="${(s.lw||{})[b]||0}"></div></div>`;
+  h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><div class="hint-s">كل مبنى كارت مستقل: المربعات بتوضّح الشقق والمناور والواجهات، وزراري + و− بيزودوا أو بينقصوا من الآخر. (الشقق: عددها في كل دور سكني)</div>`;
+  for(const b in s.n)h+=MQ.bldHtml(p,b,MQ.bname(p,b,cfg)||b,s.n[b],(s.fac||{})[b]||0,(s.lw||{})[b]||0);
   h+=`<label>الأدوار الموجودة (اضغط للإيقاف والتشغيل)</label><div class="chips fl">`;
   MQ.ALLF.forEach(f=>{if(f==='الجراج'&&p!=='jac')return;if(f==='الميزانين'&&p!=='m37')return;if(f==='PODIUM'&&(p==='jac'||p==='m37'))return;const on=s.floors.includes(f);h+=`<button type="button" class="chip" data-f="${f}" style="${on?'background:#dbeafe;border-color:#2563eb':'opacity:.5'}">${MQ.FN[f]}</button>`});
   h+=`</div><label>الأدوار السكنية (فيها شقق)</label><div class="chips rs">`;
   MQ.ALLF.forEach(f=>{if(!s.floors.includes(f)||['PODIUM','الجراج','البدروم','الخدمات','الميزانين'].includes(f))return;const on=s.res.includes(f);h+=`<button type="button" class="chip" data-r="${f}" style="${on?'background:#dcfce7;border-color:#1d7a4b':'opacity:.5'}">${MQ.FN[f]}</button>`});
   h+='</div></div>';}
  h+='<div class="card"><b>بنود إضافية (بتضيفها بنفسك)</b><div style="font-size:13px;line-height:1.8;margin-top:4px">اضغط «أضف بند» واكتب اسمه زي ما بيتكتب في اللوج (مثال: سيراميك)، اختار التخصص و«مطلوب بعد» أنهي بند، وعلّم على المباني/الزونات اللي البند ده بيشتغل فيها. التقرير هيطلعلك الشقق اللي البند اللي قبله اتعمل ومفيش لهاش ريكوست للبند ده. مفيش حد لعدد البنود.</div><div id="xl">';
- cfg.extra.forEach(x=>{h+=`<div class="card" data-x="${esc(x.id)}" style="background:var(--bg)"><div class="row" style="flex-wrap:wrap;gap:6px"><input data-xn value="${esc(x.name)}" placeholder="اسم البند (مثال: سيراميك)" style="flex:1;min-width:140px"><select data-xg>${['إنشائي','معماري','كهرباء','ميكانيكا'].map(g=>`<option ${g===x.grp?'selected':''}>${g}</option>`).join('')}</select><select data-xa><option value="">مطلوب بعد...</option>${MQ.LAB.map(l=>`<option ${l===x.after?'selected':''}>${l}</option>`).join('')}</select></div>`;
+ cfg.extra.forEach(x=>{h+=`<div class="card" data-x="${esc(x.id)}" style="background:var(--bg)"><div class="row" style="flex-wrap:wrap;gap:6px"><input data-xn value="${esc(x.name)}" placeholder="اسم البند (مثال: سيراميك)" style="flex:1;min-width:140px"><select data-xg>${['إنشائي','معماري','كهرباء','ميكانيكا'].map(g=>`<option ${g===x.grp?'selected':''}>${g}</option>`).join('')}</select><select data-xa><option value="">مش مرتبط ببند (يطلع في الناقص على طول)</option><!--x-->${MQ.LAB.map(l=>`<option ${l===x.after?'selected':''}>مطلوب بعد: ${l}</option>`.replace('<option ','<option value="'+l+'" ')).join('')}</select></div>`;
   for(const p of MQ.PROJ){const bs=Object.keys(cfg[p].n);h+=`<div style="margin-top:4px"><small>${MQ.NAMES[p]}</small><div class="chips">`;
    bs.forEach(b=>{const on=x.on&&x.on[p]&&x.on[p].includes(b);h+=`<button type="button" class="chip" data-xb="${p}|${esc(b)}" style="${on?'background:#fef3c7;border-color:#b45309':'opacity:.5'}">${esc(MQ.bname(p,b,cfg)||b)}</button>`});
    h+='</div></div>'}
   h+='<div style="margin-top:6px"><button type="button" class="chip" data-xdel style="color:#b91c1c">مسح البند ده</button></div></div>'});
  h+='</div><button type="button" class="secondary full" id="addx">+ أضف بند</button></div>';
+
+ h+='<div class="card"><b>عناصر مستقلة (خزانات، بطاريات، غرف كهرباء...)</b><div style="font-size:13px;line-height:1.8;margin-top:4px">لشغل ليه عدد قليل في المشروع مش في كل شقة. أضف عنصر (مثال: خزان أرضي) واختار المشروع والتخصص واكتب بنوده، بند في كل سطر. أي بند مالوش ريكوست في اللوج (الوصف فيه اسم العنصر واسم البند) بيطلع في الناقص على طول من غير ما يكون وراه حاجة.</div><div id="il">';
+ cfg.ind.forEach(e=>{h+=`<div class="card" data-i="${esc(e.id)}" style="background:var(--bg)"><div class="row" style="flex-wrap:wrap;gap:6px"><input data-in value="${esc(e.name)}" placeholder="اسم العنصر (مثال: خزان أرضي)" style="flex:1;min-width:140px"><select data-ip>${MQ.PROJ.map(q=>`<option value="${q}" ${q===e.p?'selected':''}>${MQ.NAMES[q]}</option>`).join('')}</select><select data-ig>${['إنشائي','معماري','كهرباء','ميكانيكا'].map(g=>`<option ${g===e.grp?'selected':''}>${g}</option>`).join('')}</select></div><textarea data-ii rows="4" placeholder="البنود، بند في كل سطر (مثال: عزل، اختبار تسريب، دهان)" style="width:100%;margin-top:6px">${esc((e.items||[]).join('\n'))}</textarea><div style="margin-top:6px"><button type="button" class="chip" data-idel style="color:#b91c1c">مسح العنصر ده</button></div></div>`});
+ h+='</div><button type="button" class="secondary full" id="addi">+ أضف عنصر</button></div>';
  h+='<div class="actions"><button class="primary full" id="sv">حفظ</button><button class="secondary" id="rs">رجوع للقيم الافتراضية</button></div>';
  app.innerHTML=h;
- const read=()=>{const c=MQ.cfg();document.querySelectorAll('[data-p]').forEach(d=>{const p=d.dataset.p;d.querySelectorAll('input[data-b]').forEach(i=>c[p].n[i.dataset.b]=Math.max(0,+i.value||0));c[p].fac=c[p].fac||{};c[p].lw=c[p].lw||{};d.querySelectorAll('input[data-fc]').forEach(i=>c[p].fac[i.dataset.fc]=Math.max(0,+i.value||0));d.querySelectorAll('input[data-lc]').forEach(i=>c[p].lw[i.dataset.lc]=Math.max(0,+i.value||0))});return c};
+ const read=()=>{const c=MQ.cfg();document.querySelectorAll('[data-p]').forEach(d=>{const p=d.dataset.p;d.querySelectorAll('input[data-b]').forEach(i=>c[p].n[i.dataset.b]=Math.max(0,+i.value||0));c[p].fac=c[p].fac||{};c[p].lw=c[p].lw||{};d.querySelectorAll('input[data-fc]').forEach(i=>c[p].fac[i.dataset.fc]=Math.max(0,+i.value||0));d.querySelectorAll('input[data-lc]').forEach(i=>c[p].lw[i.dataset.lc]=Math.max(0,+i.value||0))});document.querySelectorAll('[data-i]').forEach(d=>{const e=c.ind.find(z=>String(z.id)===d.dataset.i);if(!e)return;e.name=d.querySelector('[data-in]').value.trim();e.p=d.querySelector('[data-ip]').value;e.grp=d.querySelector('[data-ig]').value;e.items=d.querySelector('[data-ii]').value.split('\n').map(s=>s.trim()).filter(Boolean)});return c};
  const xitem=(el,c)=>{const d=el.closest('[data-x]');return d?c.extra.find(z=>String(z.id)===d.dataset.x):null};
- app.onchange=e=>{const t=e.target;if(!t.dataset)return;const c=read();const x=xitem(t,c);if(!x)return;
+ app.onchange=e=>{const t=e.target;if(!t.dataset)return;const c=read();if(t.closest('[data-i]')){localStorage.setItem('rq_struct',JSON.stringify(c));return}const x=xitem(t,c);if(!x)return;
   if(t.dataset.xn!=null)x.name=t.value.trim();else if(t.dataset.xg!=null)x.grp=t.value;else if(t.dataset.xa!=null)x.after=t.value;else return;
   localStorage.setItem('rq_struct',JSON.stringify(c))};
- app.onclick=e=>{const ax=e.target.closest('#addx');
+ app.onclick=e=>{const stp=e.target.closest('[data-step]');if(stp){MQ.bldStep(stp);return}
+  const ai=e.target.closest('#addi');
+  if(ai){const c=read();c.ind.push({id:'i'+Date.now(),name:'',p:MQ.PROJ[0],grp:'ميكانيكا',items:[]});localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
+  const di=e.target.closest('[data-idel]');
+  if(di){const c=read();const d=di.closest('[data-i]');c.ind=c.ind.filter(z=>String(z.id)!==d.dataset.i);localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
+  const ax=e.target.closest('#addx');
   if(ax){const c=read();c.extra.push({id:'x'+Date.now(),name:'',after:'سيلر',grp:'معماري',on:{}});localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
   const del=e.target.closest('[data-xdel]');
   if(del){const c=read();const d=del.closest('[data-x]');c.extra=c.extra.filter(z=>String(z.id)!==d.dataset.x);localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
@@ -304,7 +347,7 @@ async function missingReport(p,flt){
  ['#fb','#ff','#fg','#fm'].forEach(s=>{const e=$(s);if(e)e.onchange=re});
  app.onclick=e=>{const t=e.target.closest('[data-d]');if(!t)return;const o=items[+t.dataset.d],d=MQ.draft(o,cfg,logs,{});if(!d){toast('مفيش نموذج للبند ده');return}go(()=>MQ.openDraft(d),'مراجعة: '+d.o.lab)};
  document.querySelectorAll('[data-pdf]').forEach(bt=>bt.onclick=async()=>{try{toast('بجهّز الـ PDF...');const gs=bt.dataset.pdf==='*'?['إنشائي','معماري','كهرباء','ميكانيكا']:[bt.dataset.pdf];const fs=[];for(const g of gs){const it=items.filter(o=>o.grp===g);if(it.length)fs.push(await MQ.pdf(p,it,cfg,Object.assign({},flt,{g})))}await MQ.deliverPdf(fs)}catch(e){toast('مقدرتش أعمل PDF: '+(e.message||''))}});
- const ba=$('#bulkall');if(ba)ba.onclick=()=>{const ctr={};const L=items.filter(o=>!done[[o.p,o.lab,o.b,o.f,(o.miss||[]).join(',')].join('|')]).map(o=>MQ.draft(o,cfg,logs,ctr)).filter(Boolean);if(!L.length){toast('مفيش حاجة تتجهز (اللي اتعلّم خلص مش بيتحسب)');return}L.sort((x,y)=>String(x.init.date).localeCompare(String(y.init.date)));const jobs=L.map(d=>({f:d.f,v:draftVals(d),fixed:!!d.init.serial,d}));allocSerials(jobs);bulkDialog(jobs,{title:'كل الناقص — '+MQ.NAMES[p],onDone:js=>{js.forEach(j=>MQ.setDone(j.d.key,true));re()}})};
+ const ba=$('#bulkall');if(ba)ba.onclick=()=>{const ctr={};const L=items.filter(o=>!done[[o.p,o.lab,o.b,o.f,(o.miss||[]).join(',')].join('|')]).map(o=>MQ.draft(o,cfg,logs,ctr)).filter(Boolean);if(!L.length){toast('مفيش حاجة تتجهز (اللي اتعلّم خلص مش بيتحسب)');return}L.sort((x,y)=>String(x.init.date).localeCompare(String(y.init.date)));const jobs=L.map(d=>({f:d.f,v:draftVals(d),fixed:!!d.init.serial,d,g:d.o.grp||'أخرى'}));bulkDialog(jobs,{title:'كل الناقص — '+MQ.NAMES[p],alloc:allocSerials,onDone:js=>{js.forEach(j=>MQ.setDone(j.d.key,true));re()}})};
  const da=$('#dall');if(da)da.onclick=()=>{const ctr={};const L=items.map(o=>MQ.draft(o,cfg,logs,ctr)).filter(Boolean);go(()=>draftList(L,p),'مسودات للمراجعة')};
 }
 MQ.openDraft=d=>{formScreen(d.f,d.init);const b=document.createElement('p');b.className='card';b.style.fontSize='14px';b.innerHTML=`<label><input type="checkbox" id="dn" ${MQ.done()[d.key]?'checked':''}> علّمت إني خلصت الطلب ده (يطلع باهت في التقرير)</label>${d.back?'<br>الرقم '+esc(d.init.serial)+' رقم فرعي مؤقت (طلب قديم متأخر)، ومش بيغيّر عدّاد الأرقام.':''}`;app.insertBefore(b,app.firstChild);$('#dn').onchange=e=>MQ.setDone(d.key,e.target.checked)};
