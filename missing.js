@@ -10,7 +10,7 @@ MQ.ALLF=['PODIUM','الجراج','البدروم','الميزانين','GR',...A
 MQ.fidx=f=>{const i=MQ.ALLF.indexOf(f);return f==='واجهات'?100:f==='مناور'?101:i<0?99:i};
 MQ.DEF=()=>{const o=MQ.ord,R=(a,b)=>Array.from({length:b-a+1},(_,i)=>o(a+i));
  return{
- s22:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,12)],res:['GR',...R(1,12)],n:{Z1:4,Z2:4,Z3:4,Z4:4,Z5:4,Z6:4,'بدون زون':0},fac:{Z1:4,Z2:3,Z3:2,Z4:3,Z5:3,Z6:3},lw:{Z1:4,Z2:2,Z3:2,Z4:2,Z5:5,Z6:1},bn:{'بدون زون':'من غير زون (NO ZONE)',Z1:'زون 1 (E, D)',Z2:'زون 2 (F)',Z3:'زون 3 (G, H)',Z4:'زون 4 (I)',Z5:'زون 5 (A, B)',Z6:'زون 6 (C)'}},
+ s22:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,12)],res:['GR',...R(1,12)],n:{Z1:4,Z2:4,Z3:4,Z4:4,Z5:4,Z6:4},fac:{Z1:4,Z2:3,Z3:2,Z4:3,Z5:3,Z6:3},lw:{Z1:4,Z2:2,Z3:2,Z4:2,Z5:5,Z6:1},bn:{Z1:'زون 1 (E, D)',Z2:'زون 2 (F)',Z3:'زون 3 (G, H)',Z4:'زون 4 (I)',Z5:'زون 5 (A, B)',Z6:'زون 6 (C)'}},
  jac:{floors:['البدروم','الجراج','GR','الخدمات',...R(1,13)],res:['GR',...R(1,13)],n:{'عمارة A':3,'عمارة B':4,'عمارة C':4,'عمارة D':6,'عمارة E':4,'عمارة F':4,'عمارة G':3,'عمارة H':4,'عمارة I':4,'المول جزء 1':0,'المول جزء 2':0,'المول جزء 3':0,'المول جزء 4':0},fac:{},lw:{},bn:{}},
  s1718:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,11)],res:['GR',...R(1,11)],n:{B17:6,B18:6},fac:{},lw:{},bn:{B17:'عمارة 17',B18:'عمارة 18'}},
  m37:{floors:['البدروم','GR','الميزانين','الخدمات',...R(2,13)],res:R(2,13),n:{'':7},fac:{},lw:{},bn:{'':'مروج 37'}},
@@ -19,6 +19,10 @@ MQ.DEF=()=>{const o=MQ.ord,R=(a,b)=>Array.from({length:b-a+1},(_,i)=>o(a+i));
 MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}catch(e){}const d=MQ.DEF();for(const p in d)if(!s[p])s[p]=d[p];else{for(const k in d[p])if(s[p][k]==null)s[p][k]=d[p][k]}
  if(!Array.isArray(s.extra))s.extra=[{id:'ceramic',name:'سيراميك',after:'سيلر',grp:'معماري',on:{}}];
  if(!Array.isArray(s.ind))s.ind=[];
+ if(!Array.isArray(s.order)||!s.order.length)s.order=MQ.BASE.slice();
+ /* v15.5.33: شيل «بدون زون» من قطعة 22 (من الإعدادات المحفوظة كمان) – باقي المشاريع زي ما هي */
+ if(s.s22){['بدون زون','NO ZONE','no zone'].forEach(k=>{if(s.s22.n)delete s.s22.n[k];if(s.s22.bn)delete s.s22.bn[k];if(s.s22.fac)delete s.s22.fac[k];if(s.s22.lw)delete s.s22.lw[k]});
+  (s.extra||[]).forEach(x=>{if(x.on&&Array.isArray(x.on.s22))x.on.s22=x.on.s22.filter(b=>!['بدون زون','NO ZONE','no zone'].includes(b))})}
  return s};
 MQ.NOWET={s22:['PODIUM','البدروم'],s1718:['PODIUM','البدروم'],m37:['البدروم','GR','الميزانين'],jac:['البدروم','الجراج']};
 MQ.WET=['تغذية','عزل وجه 1','عزل وجه 2','اختبار العزل','صرف'];
@@ -63,6 +67,14 @@ MQ.LAB=MQ.ITEMS.map(x=>x[0]);
 MQ.SUC={'نجارة الأعمدة':['حدادة الأعمدة'],'حدادة الأعمدة':['إذن صب الأعمدة'],'إذن صب الأعمدة':['نجارة السقف'],'نجارة السقف':['حدادة السقف'],'حدادة السقف':['كهرباء السقف','إذن صب السقف'],'كهرباء السقف':['إذن صب السقف'],'إذن صب السقف':['قد المباني'],'قد المباني':['رفع المباني'],'رفع المباني':['طرطشة وفايبر'],'طرطشة وفايبر':['بؤج وأوتار'],'بؤج وأوتار':['علب ومواسير وشدادات','صرف التكييف'],'علب ومواسير وشدادات':['ملو المحارة'],'صرف التكييف':['ملو المحارة'],'ملو المحارة':['معجون'],'معجون':['سيلر'],'تغذية':['عزل وجه 1','عزل وجه 2'],'عزل وجه 1':['عزل وجه 2'],'عزل وجه 2':['اختبار العزل'],'اختبار العزل':['صرف']};
 MQ.desc=(l,seen)=>{seen=seen||new Set;for(const x of MQ.SUC[l]||[])if(!seen.has(x)){seen.add(x);MQ.desc(x,seen)}return seen};
 MQ.DESC=MQ.LAB.map(l=>[...MQ.desc(l)].map(x=>MQ.LAB.indexOf(x)).filter(i=>i>=0));
+/* v15.5.33: ترتيب البنود بقى قابل للتعديل من تاب «ترتيب البنود» */
+MQ.BASE=MQ.LAB.slice();
+MQ.labIdx=l=>{const i=MQ.LAB.indexOf(l);return i<0?999:i};
+MQ.reindex=()=>{MQ.LAB=MQ.ITEMS.map(x=>x[0]);MQ.DESC=MQ.LAB.map(l=>[...MQ.desc(l)].map(x=>MQ.LAB.indexOf(x)).filter(i=>i>=0))};
+MQ.setOrder=arr=>{if(!Array.isArray(arr)||!arr.length)return;const by={};MQ.ITEMS.forEach(it=>by[it[0]]=it);
+ const seen=new Set(),out=[];arr.forEach(l=>{const it=by[l];if(it&&!seen.has(l)){seen.add(l);out.push(it)}});
+ MQ.ITEMS.forEach(it=>{if(!seen.has(it[0]))out.push(it)});
+ MQ.ITEMS.splice(0,MQ.ITEMS.length,...out);MQ.reindex()};
 MQ.jbs=loc=>{const l=String(loc||'').toUpperCase().replace(/\n/g,' ').replace(/©/g,'C');const m=/PART\s*(\d)/.exec(l);
  if(/مول/.test(String(loc||''))||/مول/.test(l.toLowerCase()))return m?['المول جزء '+m[1]]:[];
  if(/عمار/.test(String(loc||''))){return(l.match(/(?:^|[^A-Z0-9_\u0600-\u06FF])([A-I])(?![A-Z0-9_\u0600-\u06FF])/g)||[]).map(x=>'عمارة '+x.replace(/[^A-I]/g,''))}return[]};
@@ -85,7 +97,7 @@ MQ.load=async p=>{
 MQ.prep=(p,rows)=>{const res=[];
  for(const r of rows){
   if(p==='s1718'){let l=r.loc.trim();if(l==='17'||l==='18')l='B'+l;if(l!=='B17'&&l!=='B18')continue;const f=MQ.normfl(r.fl);if(f)res.push(Object.assign({},r,{b:l,f}))}
-  else if(p==='s22'){const m=/ZONE\s*\((\d)\)/i.exec(r.loc);const l=m?'Z'+m[1]:(r.loc.trim()==='NO ZONE'?'بدون زون':'');if(!l)continue;const f=MQ.normfl(r.fl);if(f)res.push(Object.assign({},r,{b:l,f}))}
+  else if(p==='s22'){const m=/ZONE\s*\((\d)\)/i.exec(r.loc);const l=m?'Z'+m[1]:'';if(!l)continue;const f=MQ.normfl(r.fl);if(f)res.push(Object.assign({},r,{b:l,f}))}
   else if(p==='jac'){
    let f=MQ.normfl(r.fl)||MQ.descfl(r.raw);
    if(!f){if(/جراج/.test(r.s))f='البدروم';else if(/الارضي|دور ارضي/.test(r.s))f='GR'}
@@ -218,7 +230,7 @@ MQ.draft=(o,cfg,logs,ctr)=>{
  else{ // s1718
   if(pour)init={loc:fn,elem:elem,desc:'عمارة '+o.b};
   else init={bld:o.b,fl:o.f,desc:`${word}${apt} ${fn}`.replace(/\s+/g,' ').trim()}}
- if(o.kind==='ind'){init={desc:`تسليم اعمال ${o.lab} ${o.ename}`.replace(/\s+/g,' ').trim()}}
+ if(o.kind==='ind'){init={desc:`تسليم اعمال ${o.lab} ${o.ename}`.replace(/\s+/g,' ').trim(),raw:1}}
  if(ff.mark)init.mark=ff.mark;
  const ex=exTarget(f.id,ff.mark),sheet=ex&&ex.sheet,sl=(logs&&logs.sheets[sheet])||[];
  let date=o.due||today(),serial=null;
@@ -240,9 +252,9 @@ function missingHome(){
  let h='<div class="crumb">الناقص والبحث</div><div class="grid" id="g"></div>';app.innerHTML=h;
  const add=(t,s,fn,c)=>{const b=document.createElement('button');b.className='card btn-card';if(c)b.style.borderColor=c;b.innerHTML=`<span><b>${t}</b><br><small>${s}</small></span>`;b.onclick=fn;$('#g').appendChild(b)};
  for(const p of MQ.PROJ)add('الناقص: '+MQ.NAMES[p],MQ.NODRAFT[p]?'تقرير بس (مفيش نماذج)':'تقرير + تحضير الطلبات',()=>go(()=>missingReport(p),'الناقص – '+MQ.NAMES[p]));
- add('بحث في كل المشاريع','دور على أي كلمة في كل اللوجات',()=>go(globalSearch,'بحث'),'#1d7a4b');
- add('الطلبات المعلقة','كل الريكوستات اللي حالتها معلّق في كل المشاريع · اختار واطبع PDF واحد',()=>go(pendingScreen,'الطلبات المعلقة'),'#b45309');
- add('إعداد الهيكل','الأدوار والشقق وترتيب البنود',()=>go(setupScreen,'إعداد الهيكل'),'#6b7280');
+ add('بحث في كل المشاريع','دور على أي كلمة في كل اللوجات',()=>go(globalSearch,'بحث'),'var(--ok)');
+ add('الطلبات المعلقة','كل الريكوستات اللي حالتها معلّق في كل المشاريع · اختار واطبع PDF واحد',()=>go(pendingScreen,'الطلبات المعلقة'),'var(--warn)');
+ add('إعداد الهيكل','الأدوار والشقق وترتيب البنود',()=>go(setupScreen,'إعداد الهيكل'),'var(--mut)');
 }
 
 /* ===== كروت المباني في إعداد الهيكل ===== */
@@ -250,7 +262,7 @@ MQ.bldHtml=(p,b,name,n,fc,lc)=>{
  if(!document.getElementById('bldcss')){const c=document.createElement('style');c.id='bldcss';c.textContent=`
  .hint-s{font-size:13px;color:var(--mut);margin:4px 0 6px;line-height:1.7}
  .bld{border:1px solid var(--line);border-radius:14px;background:var(--card);margin:10px 0;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06)}
- .bld .bh{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(135deg,#0f3d6e,#1d5fa8);color:#fff}
+ .bld .bh{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff}
  .bld .bn{font-weight:800;font-size:16px}.bld .bs{margin-inline-start:auto;font-size:12px;opacity:.9;text-align:left}
  .bld .sx{padding:10px 12px;border-top:1px solid var(--line)}.bld .sx:first-of-type{border-top:0}
  .bld .sh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
@@ -265,48 +277,48 @@ MQ.bldHtml=(p,b,name,n,fc,lc)=>{
  .bld .none{font-size:13px;color:var(--mut)}`;document.head.appendChild(c)}
  const sect=(attr,k,n,title,word,col,lim)=>`<div class="sx" style="--c:${col}"><div class="sh"><i style="background:${col}"></i><span>${title}</span><span class="cnt">${n}</span><span class="sp"><button type="button" class="sb" data-step="${k}" data-d="-1" ${n<=0?'disabled':''} aria-label="نقص">−</button><button type="button" class="sb" data-step="${k}" data-d="1" ${n>=lim?'disabled':''} aria-label="زيادة">+</button></span></div><div class="tls">${n?Array.from({length:n},(_,i)=>`<div class="tl"><small>${word}</small><b>${i+1}</b></div>`).join(''):'<span class="none">مفيش</span>'}</div><input type="hidden" ${attr}="${esc(b)}" value="${n}"></div>`;
  return `<div class="bld" data-bld="${esc(b)}" data-pp="${p}"><div class="bh"><span class="bn">${esc(name)}</span><span class="bs">${n} شقة في الدور · ${fc} واجهة · ${lc} منور</span></div>`+
-  sect('data-b','n',n,'الشقق (في كل دور سكني)','شقة','#1d7a4b',40)+sect('data-lc','lc',lc,'المناور','منور','#b45309',20)+sect('data-fc','fc',fc,'الواجهات','واجهة','#1d5fa8',30)+'</div>'};
+  sect('data-b','n',n,'الشقق (في كل دور سكني)','شقة','var(--ok)',40)+sect('data-lc','lc',lc,'المناور','منور','var(--warn)',20)+sect('data-fc','fc',fc,'الواجهات','واجهة','var(--pri2)',30)+'</div>'};
 MQ.bldStep=(st)=>{const bx=st.closest('.bld');if(!bx)return;const g=a=>+(bx.querySelector('input['+a+']').value)||0;
  const v={n:g('data-b'),lc:g('data-lc'),fc:g('data-fc')};const lim={n:40,lc:20,fc:30}[st.dataset.step];
  v[st.dataset.step]=Math.max(0,Math.min(lim,v[st.dataset.step]+(+st.dataset.d)));
  const nm=bx.querySelector('.bn').textContent;const tmp=document.createElement('div');tmp.innerHTML=MQ.bldHtml(bx.dataset.pp,bx.dataset.bld,nm,v.n,v.fc,v.lc);bx.replaceWith(tmp.firstElementChild)};
 function setupScreen(){
  const cfg=MQ.cfg();let h='';
- h+=`<div class="card"><b>ترتيب البنود (السلسلة)</b><div style="font-size:13px;line-height:1.9;margin-top:6px">نجارة / حدادة / إذن صب أعمدة ← السقف ← قد المباني ← رفع المباني ← طرطشة وفايبر ← بؤج وأوتار ← (علب ومواسير وشدادات + صرف التكييف) ← ملو المحارة ← معجون ← سيلر<br><b>سلسلة المياه:</b> تغذية ← عزل وجه 1 ← عزل وجه 2 ← اختبار العزل ← صرف (مستقلة عن المحارة، ومش بتتطلب في البدروم والجراج).<br><b>الواجهات:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← تركيب GRC ← معالجة GRC ← دهان سيلر ← دهان مادة حوائط وGRC ← دهانات GRC (وتركيب طوب سورناجة وقرميد السطح مستقلين). <b>المناور:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← دهان مادة. نفس البنود على كل الواجهات وكل المناور.<br>أي بند بيتحسب ناقص بس لو فيه خطوة بعده في نفس السلسلة اتطلبت.</div></div>`;
+ h+=`<div class="card"><b>ترتيب البنود</b><div class="hint-s">رتّب البنود زي ما تحب: اضغط ▲ و▼ أو اسحب البند بصباعك. الترتيب بيتحفظ على الجهاز وبيتطبّق على شاشة الناقص وتقرير/طباعة الـ PDF. (سلسلة «إمتى البند يبقى مطلوب» زي ما هي تحت – التغيير هنا لترتيب العرض والطباعة بس.)</div><div class="ord" id="ordl">${MQ.LAB.map((l,i)=>`<div class="ordr" draggable="true" data-lab="${esc(l)}"><span class="h">⠿</span><span class="n">${i+1}</span><span class="t">${esc(l)}</span><span class="b"><button type="button" data-mv="up" data-lab="${esc(l)}" ${i===0?'disabled':''} aria-label="طلّع">▲</button><button type="button" data-mv="down" data-lab="${esc(l)}" ${i===MQ.LAB.length-1?'disabled':''} aria-label="نزّل">▼</button></span></div>`).join('')}</div><button type="button" class="secondary full" id="ordrs" style="margin-top:10px">رجّع الترتيب الأصلي</button><details style="margin-top:12px"><summary style="cursor:pointer;font-size:13.5px;font-weight:800;color:var(--pri)">السلسلة (إمتى البند يبقى مطلوب)</summary><div style="font-size:13px;line-height:1.9;margin-top:6px;color:var(--mut)">نجارة / حدادة / إذن صب أعمدة ← السقف ← قد المباني ← رفع المباني ← طرطشة وفايبر ← بؤج وأوتار ← (علب ومواسير وشدادات + صرف التكييف) ← ملو المحارة ← معجون ← سيلر<br><b>سلسلة المياه:</b> تغذية ← عزل وجه 1 ← عزل وجه 2 ← اختبار العزل ← صرف (مستقلة عن المحارة، ومش بتتطلب في البدروم والجراج).<br><b>الواجهات:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← تركيب GRC ← معالجة GRC ← دهان سيلر ← دهان مادة حوائط وGRC ← دهانات GRC (وتركيب طوب سورناجة وقرميد السطح مستقلين). <b>المناور:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← دهان مادة. نفس البنود على كل الواجهات وكل المناور.<br>أي بند بيتحسب ناقص بس لو فيه خطوة بعده في نفس السلسلة اتطلبت.</div></details></div>`;
  for(const p of MQ.PROJ){const s=cfg[p];
   if(MQ.CLUBS[p]){h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><div style="font-size:13px;line-height:1.8;margin-top:4px">نادي: مفيش أماكن معرّفة. التقرير بيتابع اللوج كله بنفس ترتيب البنود، وبيطلع أي بند معروف اتنسى وفي بنود بعده اتعملت. أي ريكوست لشغل مش من البنود المعروفة (طرق، أسفلت، نجيل، تنسيق حدائق...) بيتجاهل تماماً.</div></div>`;continue}
   h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><div class="hint-s">كل مبنى كارت مستقل: المربعات بتوضّح الشقق والمناور والواجهات، وزراري + و− بيزودوا أو بينقصوا من الآخر. (الشقق: عددها في كل دور سكني)</div>`;
   for(const b in s.n)h+=MQ.bldHtml(p,b,MQ.bname(p,b,cfg)||b,s.n[b],(s.fac||{})[b]||0,(s.lw||{})[b]||0);
   h+=`<label>الأدوار الموجودة (اضغط للإيقاف والتشغيل)</label><div class="chips fl">`;
-  MQ.ALLF.forEach(f=>{if(f==='الجراج'&&p!=='jac')return;if(f==='الميزانين'&&p!=='m37')return;if(f==='PODIUM'&&(p==='jac'||p==='m37'))return;const on=s.floors.includes(f);h+=`<button type="button" class="chip" data-f="${f}" style="${on?'background:#dbeafe;border-color:#2563eb':'opacity:.5'}">${MQ.FN[f]}</button>`});
+  MQ.ALLF.forEach(f=>{if(f==='الجراج'&&p!=='jac')return;if(f==='الميزانين'&&p!=='m37')return;if(f==='PODIUM'&&(p==='jac'||p==='m37'))return;const on=s.floors.includes(f);h+=`<button type="button" class="chip" data-f="${f}" style="${on?'background:var(--priweak);border-color:var(--pri)':'opacity:.5'}">${MQ.FN[f]}</button>`});
   h+=`</div><label>الأدوار السكنية (فيها شقق)</label><div class="chips rs">`;
-  MQ.ALLF.forEach(f=>{if(!s.floors.includes(f)||['PODIUM','الجراج','البدروم','الخدمات','الميزانين'].includes(f))return;const on=s.res.includes(f);h+=`<button type="button" class="chip" data-r="${f}" style="${on?'background:#dcfce7;border-color:#1d7a4b':'opacity:.5'}">${MQ.FN[f]}</button>`});
+  MQ.ALLF.forEach(f=>{if(!s.floors.includes(f)||['PODIUM','الجراج','البدروم','الخدمات','الميزانين'].includes(f))return;const on=s.res.includes(f);h+=`<button type="button" class="chip" data-r="${f}" style="${on?'background:var(--okweak);border-color:var(--ok)':'opacity:.5'}">${MQ.FN[f]}</button>`});
   h+='</div></div>';}
  h+='<div class="card"><b>بنود إضافية (بتضيفها بنفسك)</b><div style="font-size:13px;line-height:1.8;margin-top:4px">اضغط «أضف بند» واكتب اسمه زي ما بيتكتب في اللوج (مثال: سيراميك)، اختار التخصص و«مطلوب بعد» أنهي بند، وعلّم على المباني/الزونات اللي البند ده بيشتغل فيها. التقرير هيطلعلك الشقق اللي البند اللي قبله اتعمل ومفيش لهاش ريكوست للبند ده. مفيش حد لعدد البنود.</div><div id="xl">';
  cfg.extra.forEach(x=>{h+=`<div class="card" data-x="${esc(x.id)}" style="background:var(--bg)"><div class="row" style="flex-wrap:wrap;gap:6px"><input data-xn value="${esc(x.name)}" placeholder="اسم البند (مثال: سيراميك)" style="flex:1;min-width:140px"><select data-xg>${['إنشائي','معماري','كهرباء','ميكانيكا'].map(g=>`<option ${g===x.grp?'selected':''}>${g}</option>`).join('')}</select><select data-xa><option value="">مش مرتبط ببند (يطلع في الناقص على طول)</option><!--x-->${MQ.LAB.map(l=>`<option ${l===x.after?'selected':''}>مطلوب بعد: ${l}</option>`.replace('<option ','<option value="'+l+'" ')).join('')}</select></div>`;
   for(const p of MQ.PROJ){const bs=Object.keys(cfg[p].n);h+=`<div style="margin-top:4px"><small>${MQ.NAMES[p]}</small><div class="chips">`;
-   bs.forEach(b=>{const on=x.on&&x.on[p]&&x.on[p].includes(b);h+=`<button type="button" class="chip" data-xb="${p}|${esc(b)}" style="${on?'background:#fef3c7;border-color:#b45309':'opacity:.5'}">${esc(MQ.bname(p,b,cfg)||b)}</button>`});
+   bs.forEach(b=>{const on=x.on&&x.on[p]&&x.on[p].includes(b);h+=`<button type="button" class="chip" data-xb="${p}|${esc(b)}" style="${on?'background:var(--warnweak);border-color:var(--warn)':'opacity:.5'}">${esc(MQ.bname(p,b,cfg)||b)}</button>`});
    h+='</div></div>'}
-  h+='<div style="margin-top:6px"><button type="button" class="chip" data-xdel style="color:#b91c1c">مسح البند ده</button></div></div>'});
+  h+='<div style="margin-top:6px"><button type="button" class="chip" data-xdel style="color:var(--bad)">مسح البند ده</button></div></div>'});
  h+='</div><button type="button" class="secondary full" id="addx">+ أضف بند</button></div>';
 
  h+='<div class="card"><b>عناصر مستقلة (خزانات، بطاريات، غرف كهرباء...)</b><div style="font-size:13px;line-height:1.8;margin-top:4px">لشغل ليه عدد قليل في المشروع مش في كل شقة. أضف عنصر (مثال: خزان أرضي) واختار المشروع والتخصص واكتب بنوده، بند في كل سطر. أي بند مالوش ريكوست في اللوج (الوصف فيه اسم العنصر واسم البند) بيطلع في الناقص على طول من غير ما يكون وراه حاجة.</div><div id="il">';
  if(!document.getElementById('indcss')){const c=document.createElement('style');c.id='indcss';c.textContent=`
  .ind{border:1px solid var(--line);border-radius:14px;background:var(--card);margin:10px 0;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06)}
- .ind .ih{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(135deg,#0f3d6e,#1d5fa8);color:#fff;font-weight:800}
+ .ind .ih{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;font-weight:800}
  .ind .ih .ic{margin-inline-start:auto;font-size:12px;font-weight:600;background:rgba(255,255,255,.2);border-radius:999px;padding:2px 10px}
  .ind .ib{padding:10px 12px;display:grid;gap:8px}.ind .ib label{font-size:12px;color:var(--mut);margin:0 0 3px;display:block}
  .ind .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ind input,.ind select,.ind textarea{width:100%;box-sizing:border-box}
- .ind .pv{display:flex;flex-wrap:wrap;gap:5px}.ind .pv span{background:#e0ecfb;color:#0f3d6e;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
+ .ind .pv{display:flex;flex-wrap:wrap;gap:5px}.ind .pv span{background:var(--priweak);color:var(--pri);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
  .ind .ft{padding:8px 12px;border-top:1px solid var(--line);text-align:left}`;document.head.appendChild(c)}
- cfg.ind.forEach(e=>{const its=e.items||[];h+=`<div class="ind" data-i="${esc(e.id)}"><div class="ih"><span>${esc(e.name||'عنصر جديد')}</span><span class="ic">${its.length} بند</span></div><div class="ib"><div><label>اسم العنصر (زي ما بيتكتب في اللوج)</label><input data-in value="${esc(e.name)}" placeholder="مثال: خزان أرضي"></div><div class="g2"><div><label>المشروع</label><select data-ip>${MQ.PROJ.map(q=>`<option value="${q}" ${q===e.p?'selected':''}>${MQ.NAMES[q]}</option>`).join('')}</select></div><div><label>التخصص</label><select data-ig>${['إنشائي','معماري','كهرباء','ميكانيكا'].map(g=>`<option ${g===e.grp?'selected':''}>${g}</option>`).join('')}</select></div></div><div><label>البنود (بند في كل سطر)</label><textarea data-ii rows="${Math.max(3,its.length+1)}" placeholder="عزل&#10;اختبار تسريب&#10;دهان">${esc(its.join('\n'))}</textarea></div>${its.length?`<div class="pv">${its.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}</div><div class="ft"><button type="button" class="chip" data-idel style="color:#b91c1c">مسح العنصر ده</button></div></div>`});
+ cfg.ind.forEach(e=>{const its=e.items||[];h+=`<div class="ind" data-i="${esc(e.id)}"><div class="ih"><span>${esc(e.name||'عنصر جديد')}</span><span class="ic">${its.length} بند</span></div><div class="ib"><div><label>اسم العنصر (زي ما بيتكتب في اللوج)</label><input data-in value="${esc(e.name)}" placeholder="مثال: خزان أرضي"></div><div class="g2"><div><label>المشروع</label><select data-ip>${MQ.PROJ.map(q=>`<option value="${q}" ${q===e.p?'selected':''}>${MQ.NAMES[q]}</option>`).join('')}</select></div><div><label>التخصص</label><select data-ig>${['إنشائي','معماري','كهرباء','ميكانيكا'].map(g=>`<option ${g===e.grp?'selected':''}>${g}</option>`).join('')}</select></div></div><div><label>البنود (بند في كل سطر)</label><textarea data-ii rows="${Math.max(3,its.length+1)}" placeholder="عزل&#10;اختبار تسريب&#10;دهان">${esc(its.join('\n'))}</textarea></div>${its.length?`<div class="pv">${its.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}</div><div class="ft"><button type="button" class="chip" data-idel style="color:var(--bad)">مسح العنصر ده</button></div></div>`});
  h+='</div><button type="button" class="secondary full" id="addi">+ أضف عنصر</button></div>';
  h+='<div class="actions"><button class="primary full" id="sv">حفظ</button><button class="secondary" id="rs">رجوع للقيم الافتراضية</button></div>';
  app.innerHTML=h;
  {const cards=[...app.children].filter(x=>x.classList.contains('card'));
   cards[0].dataset.tab='o';app.querySelectorAll('[data-p]').forEach(d=>d.dataset.tab=d.dataset.p);
   const xc=app.querySelector('#xl'),ic=app.querySelector('#il');if(xc)xc.closest('.card').dataset.tab='x';if(ic)ic.closest('.card').dataset.tab='i';
-  if(!document.getElementById('tabcss')){const c=document.createElement('style');c.id='tabcss';c.textContent=`.stb{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}.stb button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}.stb button.on{background:linear-gradient(135deg,#0f3d6e,#1d5fa8);border-color:#0f3d6e;color:#fff}.stb .hn{width:100%;font-size:13px;color:var(--ink);background:var(--card);border-radius:10px;padding:8px 10px}`;document.head.appendChild(c)}
+  if(!document.getElementById('tabcss')){const c=document.createElement('style');c.id='tabcss';c.textContent=`.stb{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}.stb button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}.stb button.on{background:linear-gradient(135deg,var(--pri),var(--pri2));border-color:var(--pri);color:#fff}.stb .hn{width:100%;font-size:13px;color:var(--ink);background:var(--card);border-radius:10px;padding:8px 10px}`;document.head.appendChild(c)}
   const tabs=[...MQ.PROJ.map(p=>[p,MQ.NAMES[p]]),['x','بنود إضافية'],['i','عناصر مستقلة'],['o','ترتيب البنود']];
   const bar=document.createElement('div');bar.className='stb';
   const show=t=>{MQ.setupTab=t;app.querySelectorAll('[data-tab]').forEach(d=>d.style.display=d.dataset.tab===t?'':'none');bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));const hn=bar.querySelector('.hn');if(hn)hn.style.display=t?'none':''};
@@ -319,6 +331,9 @@ function setupScreen(){
   if(t.dataset.xn!=null)x.name=t.value.trim();else if(t.dataset.xg!=null)x.grp=t.value;else if(t.dataset.xa!=null)x.after=t.value;else return;
   localStorage.setItem('rq_struct',JSON.stringify(c))};
  app.onclick=e=>{const stp=e.target.closest('[data-step]');if(stp){MQ.bldStep(stp);return}
+  const mv=e.target.closest('[data-mv]');
+  if(mv){const c=read();const arr=(c.order||MQ.BASE).slice();const lab=mv.dataset.lab,i=arr.indexOf(lab),j=i+(mv.dataset.mv==='up'?-1:1);
+   if(i<0||j<0||j>=arr.length)return;arr.splice(j,0,arr.splice(i,1)[0]);c.order=arr;localStorage.setItem('rq_struct',JSON.stringify(c));MQ.setOrder(arr);setupScreen();return}
   const ai=e.target.closest('#addi');
   if(ai){const c=read();c.ind.push({id:'i'+Date.now(),name:'',p:MQ.PROJ[0],grp:'ميكانيكا',items:[]});localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
   const di=e.target.closest('[data-idel]');
@@ -330,12 +345,20 @@ function setupScreen(){
   const t=e.target.closest('button.chip');if(!t)return;
   if(t.dataset.xb){const c=read();const x=xitem(t,c);if(!x)return;const[p,b]=t.dataset.xb.split('|');x.on=x.on||{};x.on[p]=x.on[p]||[];const i=x.on[p].indexOf(b);if(i>=0)x.on[p].splice(i,1);else x.on[p].push(b);
    localStorage.setItem('rq_struct',JSON.stringify(c));
-   const on=i<0;t.style.background=on?'#fef3c7':'';t.style.borderColor=on?'#b45309':'';t.style.opacity=on?'':'.5';return}
+   const on=i<0;t.style.background=on?'var(--warnweak)':'';t.style.borderColor=on?'var(--warn)':'';t.style.opacity=on?'':'.5';return}
   const p=t.closest('[data-p]').dataset.p;const c=read();
   if(t.dataset.f){const s=c[p].floors,i=s.indexOf(t.dataset.f);if(i>=0){s.splice(i,1);c[p].res=c[p].res.filter(x=>x!==t.dataset.f)}else s.push(t.dataset.f)}
   else if(t.dataset.r){const s=c[p].res,i=s.indexOf(t.dataset.r);if(i>=0)s.splice(i,1);else s.push(t.dataset.r)}
   localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen()};
  $('#sv').onclick=()=>{localStorage.setItem('rq_struct',JSON.stringify(read()));toast('اتحفظ')};
+ {const ors=$('#ordrs');if(ors)ors.onclick=()=>{const c=read();c.order=MQ.BASE.slice();localStorage.setItem('rq_struct',JSON.stringify(c));MQ.setOrder(c.order);setupScreen();toast('رجعت الترتيب الأصلي')}}
+ const rowOf=t=>t&&t.closest?t.closest('.ordr'):null;
+ app.ondragstart=e=>{const r=rowOf(e.target);if(!r)return;MQ._drag=r.dataset.lab;r.classList.add('drag');try{e.dataTransfer.setData('text/plain',r.dataset.lab);e.dataTransfer.effectAllowed='move'}catch(x){}};
+ app.ondragend=()=>{MQ._drag=null;app.querySelectorAll('.ordr').forEach(x=>x.classList.remove('drag','over'))};
+ app.ondragover=e=>{const r=rowOf(e.target);if(!r||!MQ._drag)return;e.preventDefault();app.querySelectorAll('.ordr').forEach(x=>x.classList.remove('over'));r.classList.add('over')};
+ app.ondrop=e=>{const r=rowOf(e.target);if(!r||!MQ._drag)return;e.preventDefault();const from=MQ._drag,to=r.dataset.lab;MQ._drag=null;if(from===to)return;
+  const c=read();const arr=(c.order||MQ.BASE).slice();const i=arr.indexOf(from);if(i<0)return;arr.splice(i,1);const j=arr.indexOf(to);arr.splice(j<0?arr.length:j,0,from);
+  c.order=arr;localStorage.setItem('rq_struct',JSON.stringify(c));MQ.setOrder(arr);setupScreen()};
  $('#rs').onclick=()=>{localStorage.removeItem('rq_struct');setupScreen();toast('رجعت للافتراضي')};
 }
 async function missingReport(p,flt){
@@ -346,20 +369,20 @@ async function missingReport(p,flt){
  if(!logs){app.innerHTML=`<div class="card">مفيش لوج متخزن لـ ${MQ.NAMES[p]} على الجهاز ده.${syncE?'<br><br>'+esc(syncE):'<br>اعمل «نشر» من الكمبيوتر بالنسخة الجديدة وهينزل هنا لوحده.'}</div>`;return}
  MQ.STRICT=flt.m==='all';let all;try{all=MQ.run(p,logs.rows,cfg)}finally{MQ.STRICT=false}const done=MQ.done();
  const items=all.filter(o=>(!flt.b||o.b===flt.b)&&(!flt.f||o.f===flt.f)&&(!flt.g||o.grp===flt.g));
- const bl=[...new Set(all.map(o=>o.b))].sort(),fl=[...new Set(all.map(o=>o.f))].sort((a,b)=>MQ.fidx(a)-MQ.fidx(b));
+ const bl=[...new Set(all.map(o=>o.b))].filter(Boolean).sort(),fl=[...new Set(all.map(o=>o.f))].filter(Boolean).sort((a,b)=>MQ.fidx(a)-MQ.fidx(b));
  const sel=(id,l,opts,v)=>`<select id="${id}"><option value="">${l}</option>${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
- let h=`<div class="card"><b>${MQ.NAMES[p]}</b> · فيه ${items.length} ناقص${items.length!==all.length?' (من '+all.length+')':''}<br><small>اللوج: ${logs.rows.length} طلب. الطلبات الملغية بتتحسب موجودة.</small><div class="row" style="margin-top:6px"><select id="fm"><option value="" ${flt.m!=='all'?'selected':''}>الناقص بالترتيب (زي الأول)</option><option value="all" ${flt.m==='all'?'selected':''}>كل اللي متعملش خالص (بدون ترتيب)</option></select></div><div class="row" style="margin-top:6px">${bl.length>1||(bl[0]!=='')?sel('fb','كل المباني',bl.map(b=>[b,MQ.bname(p,b,cfg)||b]),flt.b):''}${sel('ff','كل الأدوار',fl.map(f=>[f,MQ.FN[f]||f]),flt.f)}${sel('fg','كل التخصصات',['إنشائي','معماري','كهرباء','ميكانيكا'].map(x=>[x,x]),flt.g)}</div></div>`;
- if(items.length)h+=`<div class="actions">${!MQ.NODRAFT[p]?`<button class="primary full" id="dall">جهّز كل الناقص للمراجعة (${items.filter(o=>!done[[o.p,o.lab,o.b,o.f,(o.miss||[]).join(",")].join("|")]&&MQ.formFor(o.p,o)).length})</button>`:''}${!MQ.NODRAFT[p]?`<button class="primary full" id="bulkall" style="margin-top:6px;background:#0f766e">كل الناقص مرة واحدة: مشاركة / تحميل / طباعة</button>`:''}</div><div class="actions" style="flex-wrap:wrap"><b style="width:100%">تصدير PDF (ملف منفصل لكل تخصص)</b>${['إنشائي','معماري','كهرباء','ميكانيكا'].filter(g=>all.some(o=>o.grp===g&&(!flt.b||o.b===flt.b)&&(!flt.f||o.f===flt.f))).map(g=>`<button class="secondary" data-pdf="${g}">${g}</button>`).join('')}<button class="primary" data-pdf="*">كل التخصصات (4 ملفات منفصلة)</button></div>`;
+ let h=`<div class="card"><b>${MQ.NAMES[p]}</b> · فيه ${items.length} ناقص${items.length!==all.length?' (من '+all.length+')':''}<br><small>اللوج: ${logs.rows.length} طلب. الطلبات الملغية بتتحسب موجودة.</small><div class="row" style="margin-top:6px"><select id="fm"><option value="" ${flt.m!=='all'?'selected':''}>الناقص بالترتيب (زي الأول)</option><option value="all" ${flt.m==='all'?'selected':''}>كل اللي متعملش خالص (بدون ترتيب)</option></select></div><div class="row" style="margin-top:6px">${bl.length>1?sel('fb','كل المباني',bl.map(b=>[b,MQ.bname(p,b,cfg)||b]),flt.b):''}${sel('ff','كل الأدوار',fl.map(f=>[f,MQ.FN[f]||f]),flt.f)}${sel('fg','كل التخصصات',['إنشائي','معماري','كهرباء','ميكانيكا'].map(x=>[x,x]),flt.g)}</div></div>`;
+ if(items.length)h+=`<div class="actions">${!MQ.NODRAFT[p]?`<button class="primary full" id="dall">جهّز كل الناقص للمراجعة (${items.filter(o=>!done[[o.p,o.lab,o.b,o.f,(o.miss||[]).join(",")].join("|")]&&MQ.formFor(o.p,o)).length})</button>`:''}${!MQ.NODRAFT[p]?`<button class="primary full" id="bulkall" style="margin-top:6px;background:var(--pri)">كل الناقص مرة واحدة: مشاركة / تحميل / طباعة</button>`:''}</div><div class="actions" style="flex-wrap:wrap"><b style="width:100%">تصدير PDF (ملف منفصل لكل تخصص)</b>${['إنشائي','معماري','كهرباء','ميكانيكا'].filter(g=>all.some(o=>o.grp===g&&(!flt.b||o.b===flt.b)&&(!flt.f||o.f===flt.f))).map(g=>`<button class="secondary" data-pdf="${g}">${g}</button>`).join('')}<button class="primary" data-pdf="*">كل التخصصات (4 ملفات منفصلة)</button></div>`;
  const by={};items.forEach(o=>{const b=MQ.bname(p,o.b,cfg)||MQ.NAMES[p];((by[b]=by[b]||{})[o.grp]=by[b][o.grp]||[]).push(o)});
  for(const b of Object.keys(by).sort()){h+=`<div class="card"><b style="font-size:17px">${esc(b)}</b>`;
-  for(const g of['إنشائي','معماري','كهرباء','ميكانيكا']){const L=by[b][g];if(!L)continue;L.sort((a,c)=>MQ.fidx(a.f)-MQ.fidx(c.f));
+  for(const g of['إنشائي','معماري','كهرباء','ميكانيكا']){const L=by[b][g];if(!L)continue;L.sort((a,c)=>MQ.fidx(a.f)-MQ.fidx(c.f)||MQ.labIdx(a.lab)-MQ.labIdx(c.lab));
    h+=`<div style="margin-top:8px;background:var(--bg);padding:3px 8px;border-radius:8px"><b>${g}</b></div><ul style="margin:4px 0;padding:0;list-style:none">`;
    L.forEach(o=>{const k=[o.p,o.lab,o.b,o.f,(o.miss||[]).join(',')].join('|');const i=items.indexOf(o);
     h+=`<li style="padding:5px 0;border-bottom:1px solid var(--line);${done[k]?'opacity:.45':''}">${esc(o.text)}${!MQ.NODRAFT[p]?` <button class="chip" data-d="${i}">جهّز الطلب</button>`:''}</li>`});
    h+='</ul>'}
   h+='</div>'}
  if(!items.length)h+='<div class="card">مفيش ناقص بالفلتر ده.</div>';
- {const bad=MQ.facBad(p,logs.rows,cfg);if(bad.length)h+=`<div class="card" style="border-color:#b45309"><b>ريكوستات واجهات/مناور معرفتش أطابقها (${bad.length})</b><div style="font-size:13px;margin:4px 0">دي مش داخلة في حساب الناقص فوق. صلّح الوصف في اللوج أو الإعداد وهتتحسب.</div><ul style="margin:4px 0;padding:0;list-style:none">${bad.map(x=>`<li style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">${esc(x.r.nu)} · ${esc(String(x.r.raw).replace(/\s+/g,' ').trim())}<br><small>${esc(x.why)}</small></li>`).join('')}</ul></div>`}
+ {const bad=MQ.facBad(p,logs.rows,cfg);if(bad.length)h+=`<div class="card" style="border-color:var(--warn)"><b>ريكوستات واجهات/مناور معرفتش أطابقها (${bad.length})</b><div style="font-size:13px;margin:4px 0">دي مش داخلة في حساب الناقص فوق. صلّح الوصف في اللوج أو الإعداد وهتتحسب.</div><ul style="margin:4px 0;padding:0;list-style:none">${bad.map(x=>`<li style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">${esc(x.r.nu)} · ${esc(String(x.r.raw).replace(/\s+/g,' ').trim())}<br><small>${esc(x.why)}</small></li>`).join('')}</ul></div>`}
  app.innerHTML=h;
  const re=()=>missingReport(p,{b:($('#fb')||{}).value||'',f:$('#ff').value,g:$('#fg').value,m:$('#fm').value});
  ['#fb','#ff','#fg','#fm'].forEach(s=>{const e=$(s);if(e)e.onchange=re});
@@ -541,7 +564,7 @@ MQ.pdf=async(p,items,cfg,flt)=>{
  for(const b of Object.keys(by).sort()){
   const n=Object.values(by[b]).reduce((a,l)=>a+l.length,0);
   blocks.push({k:'b',text:b+' ('+n+')',size:15,bold:true,gap:6,keep:3});
-  for(const g of['إنشائي','معماري','كهرباء','ميكانيكا']){const L=by[b][g];if(!L)continue;L.sort((a,c)=>MQ.fidx(a.f)-MQ.fidx(c.f));
+  for(const g of['إنشائي','معماري','كهرباء','ميكانيكا']){const L=by[b][g];if(!L)continue;L.sort((a,c)=>MQ.fidx(a.f)-MQ.fidx(c.f)||MQ.labIdx(a.lab)-MQ.labIdx(c.lab));
    blocks.push({k:'g',text:g+' ('+L.length+')',size:13,bold:true,gap:4,keep:2});
    L.forEach(o=>blocks.push({k:'l',text:o.text,size:12,bold:false,gap:3}))}}
  if(!items.length)blocks.push({k:'s',text:'مفيش ناقص.',size:13,bold:false,gap:4});
@@ -590,10 +613,12 @@ MQ.printFiles=async fs=>{
 MQ.deliverPdf=async fs=>{
  if(!fs.length){toast('مفيش ناقص');return}
  const share=async()=>{if(navigator.canShare&&navigator.canShare({files:fs})){try{await navigator.share({files:fs,title:fs[0].name});return}catch(e){if(e.name==='AbortError')return}}await MQ.dlFiles(fs)};
- const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99999;display:flex;align-items:center;justify-content:center;direction:rtl';
- const bx=document.createElement('div');bx.style.cssText='background:#fff;color:#000;border-radius:14px;padding:16px;width:260px;display:flex;flex-direction:column;gap:8px;font-family:inherit';
+ const ov=document.createElement('div');ov.className='ov';
+ const bx=document.createElement('div');bx.style.cssText='background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:18px;width:min(320px,100%);display:flex;flex-direction:column;gap:9px;box-shadow:var(--sh-2)';
  bx.innerHTML='<div style="font-weight:700;text-align:center;margin-bottom:4px">الناقص جاهز ('+fs.length+' ملف)</div>';
- const mk=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='padding:11px;border-radius:10px;border:1px solid #ccc;background:#f3f6f8;font:inherit;font-size:15px';b.onclick=async()=>{ov.remove();await fn()};bx.appendChild(b)};
+ const mk=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.className='secondary';b.onclick=async()=>{ov.remove();await fn()};bx.appendChild(b)};
  mk('مشاركة',share);mk('تحميل PDF',()=>MQ.dlFiles(fs));mk('طباعة',()=>MQ.printFiles(fs));mk('إلغاء',async()=>{});
  ov.onclick=e=>{if(e.target===ov)ov.remove()};ov.appendChild(bx);document.body.appendChild(ov);
 };
+/* طبّق ترتيب البنود المحفوظ */
+try{MQ.setOrder(MQ.cfg().order)}catch(e){}
