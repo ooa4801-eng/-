@@ -483,7 +483,7 @@ body.nav #sov{opacity:1;pointer-events:auto}
     <button data-nav="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 8v4.6l3 1.8"/></svg>السجل</button>
     <button data-nav="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="1.6"/></svg>الأرقام والإعدادات</button>
   </nav>
-  <div class="sb-foot">الإصدار <span id="sbv">15.5.43</span></div>
+  <div class="sb-foot">الإصدار <span id="sbv">15.5.44</span></div>
 </aside>
 <div id="sov"></div>
 <main id="app"></main>
@@ -805,7 +805,7 @@ function home(){
     +'<div class="pgrid" id="pg"></div></div>';
   h+='<div class="sect"><div class="secth"><h2>أدوات</h2></div><div class="tgrid" id="tg"></div></div>';
   h+='<div class="sect" id="recsec" hidden><div class="secth"><h2>آخر المشروعات اللي فتحتها</h2></div><div class="rrow" id="rec"></div></div>';
-  h+='<p class="note" style="text-align:center;margin-top:4px">الإصدار 15.5.43 · السريال حسب تاب اللوج</p>';
+  h+='<p class="note" style="text-align:center;margin-top:4px">الإصدار 15.5.44 · السريال حسب تاب اللوج</p>';
   app.innerHTML=h;
   try{if(typeof MQ!=='undefined'&&MQ.homeCard)MQ.homeCard($('#hsum'))}catch(e){}
   const pg=$('#pg');
@@ -2164,12 +2164,22 @@ const SYNC_API='https://api.github.com/repos/'+GH+'/contents/req-sync.enc';
 const syncOn=()=>!MGR&&!MGRP&&!!st.tk&&!!st.spw;
 const syncKey=e=>e.id+'|'+e.v.serial;
 const syncSort=a=>a.sort((x,y)=>(y.ts||0)-(x.ts||0)||syncKey(x).localeCompare(syncKey(y)));
+/* v15.5.44: إعدادات الناقص – الأحدث بيكسب */
+const cfgPack=()=>{const s=localStorage.getItem('rq_struct');return s?{s,ts:+localStorage.getItem('rq_struct_ts')||1}:null};
+function cfgMerge(c){
+  if(!c||!c.s)return;const m=cfgPack();if(m&&(m.ts>=c.ts))return;
+  localStorage.setItem('rq_struct',c.s);localStorage.setItem('rq_struct_ts',String(c.ts));
+  if(m&&m.s===c.s)return;
+  const o=MQ.cfg().order;if(o)MQ.setOrder(o);
+  toast('اتحدّثت الإعدادات من جهاز تاني');if(document.getElementById('ordl'))setupScreen();
+}
 function syncPack(){
   const pl={};(st.presets||[]).forEach(p=>pl[p.id]=p.last);
-  return{v:2,ts:Date.now(),hist:syncSort(st.hist.slice()).slice(0,600),last:st.last,lt:st.lt||{},exp:st.exp,del:st.del||{},pl};
+  return{v:2,ts:Date.now(),hist:syncSort(st.hist.slice()).slice(0,600),last:st.last,lt:st.lt||{},exp:st.exp,del:st.del||{},pl,cfg:cfgPack()};
 }
-const syncCanon=o=>JSON.stringify([(o.hist||[]).map(e=>syncKey(e)+'@'+e.ts),Object.entries(o.last||{}).sort(),Object.entries(o.lt||{}).sort(),Object.keys(o.exp||{}).sort(),Object.entries(o.del||{}).sort(),Object.entries(o.pl||{}).sort()]);
+const syncCanon=o=>JSON.stringify([(o.hist||[]).map(e=>syncKey(e)+'@'+e.ts),Object.entries(o.last||{}).sort(),Object.entries(o.lt||{}).sort(),Object.keys(o.exp||{}).sort(),Object.entries(o.del||{}).sort(),Object.entries(o.pl||{}).sort(),o.cfg||null]);
 function syncMerge(r){
+  cfgMerge(r.cfg);
   const mine=new Set(st.hist.map(syncKey));
   const del=Object.assign({},st.del||{});for(const k in r.del||{})del[k]=Math.max(del[k]||0,r.del[k]);st.del=del;
   const live=e=>e&&e.v&&!(del[syncKey(e)]>=(e.ts||0)),m=new Map();
@@ -2230,7 +2240,7 @@ function syncChip(){
 function addEyes(root){(root||document).querySelectorAll('input.nopm').forEach(i=>{if(i.dataset.eye)return;i.dataset.eye=1;const b=document.createElement('button');b.type='button';b.className='secondary';b.style.cssText='margin:4px 0 0;padding:6px 12px;font-size:13px';b.textContent='👁 إظهار';b.onclick=()=>{i.classList.toggle('show');b.textContent=i.classList.contains('show')?'🙈 إخفاء':'👁 إظهار'};i.insertAdjacentElement('afterend',b)})}
 function syncCard(){
   app.insertAdjacentHTML('afterbegin',`<div class="card wsm" style="margin-bottom:12px"><b>☁️ المزامنة بين الأجهزة</b>
-  <p class="note" style="color:var(--mut);text-shadow:none">الريكوستات والأرقام وعلامات «اتصدّر» بتتزامن بين الموبايل والكمبيوتر (مشفّرة). اكتب نفس التوكن ونفس كلمة السر على كل جهاز.</p>
+  <p class="note" style="color:var(--mut);text-shadow:none">الريكوستات والأرقام وعلامات «اتصدّر» وإعدادات الناقص بتتزامن بين الموبايل والكمبيوتر (مشفّرة). اكتب نفس التوكن ونفس كلمة السر على كل جهاز.</p>
   <label>توكن GitHub</label><input id="s_tk" type="text" class="nopm" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore value="${esc(st.tk||'')}" placeholder="github_pat_...">
   <label>كلمة سر المزامنة (اختارها طويلة – نفسها على كل جهاز)</label><input id="s_pw" type="text" class="nopm" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore value="${esc(st.spw||'')}">
   <div id="s_st" class="note" style="color:var(--mut);text-shadow:none"></div>

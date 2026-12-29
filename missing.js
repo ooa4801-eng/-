@@ -16,6 +16,8 @@ MQ.DEF=()=>{const o=MQ.ord,R=(a,b)=>Array.from({length:b-a+1},(_,i)=>o(a+i));
  m37:{floors:['البدروم','GR','الميزانين','الخدمات',...R(2,13)],res:R(2,13),n:{'':7},fac:{},lw:{},bn:{'':'مروج 37'}},
  s35:{floors:[],res:[],n:{},bn:{}},
  m40:{floors:[],res:[],n:{},bn:{}}}};
+/* v15.5.44: أي تعديل في الإعدادات بيتسجل وقته ويتبعت للمزامنة */
+MQ.put=s=>{localStorage.setItem('rq_struct',s);localStorage.setItem('rq_struct_ts',String(Date.now()));if(window.__syncReady)syncSoon()};
 MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}catch(e){}delete s._ch;const d=MQ.DEF();for(const p in d)if(!s[p])s[p]=d[p];else{for(const k in d[p])if(s[p][k]==null)s[p][k]=d[p][k]}
  if(!Array.isArray(s.extra))s.extra=[{id:'ceramic',name:'سيراميك',after:'سيلر',grp:'معماري',on:{}}];
  if(!Array.isArray(s.ind))s.ind=[];
@@ -323,7 +325,7 @@ MQ.chainCard=(cfg,kind)=>{
  return `<div class="card" id="${id}"><b>سلسلة بنود ${t}</b><div class="hint-s">البند بيبقى «مطلوب» لما البند اللي قبله (أو أي بند بعده في السلسلة) يكون اتعمل. غيّر الاسم، اختار «بعد» مين، رتّب بالأسهم، أو زوّد بند جديد. «مستقل» = بيطلع في الناقص على طول. البند الجديد بيدوّر على كلماته في وصف الريكوست، فاكتب كلمة مميزة (مثال: سيلر).</div>
  <div class="chl" data-k="${kind}">${L.map((x,i)=>`<div class="chr" data-id="${esc(x.id)}"><span class="cn">${i+1}</span><input data-cn value="${esc(x.n)}" placeholder="اسم البند" aria-label="اسم البند"><span class="cw sel"><i>مطلوب بعد</i><select data-ca aria-label="مطلوب بعد"><option value="">مستقل</option>${L.filter(y=>y.id!==x.id).map(y=>`<option value="${esc(y.id)}" ${y.id===x.a?'selected':''}>${esc(y.n)}</option>`).join('')}</select></span><span class="cw kw"><i>كلمات المطابقة</i><input data-ck value="${esc(x.k)}" placeholder="اختياري" aria-label="كلمات المطابقة"></span><span class="cx"><button type="button" data-cu ${i===0?'disabled':''} aria-label="طلّع">▲</button><button type="button" data-cd ${i===L.length-1?'disabled':''} aria-label="نزّل">▼</button><button type="button" data-cx aria-label="امسح">✕</button></span></div>`).join('')}</div>
  <button type="button" class="secondary full" data-cadd style="margin-top:8px">+ أضف بند ${kind==='fac'?'للوجهات':'للمناور'}</button></div>`};
-MQ.chainSave=(kind,L)=>{const c=MQ.cfg();delete c._ch;c.chain=c.chain||{};c.chain[kind]=L;localStorage.setItem('rq_struct',JSON.stringify(c));return c};
+MQ.chainSave=(kind,L)=>{const c=MQ.cfg();delete c._ch;c.chain=c.chain||{};c.chain[kind]=L;MQ.put(JSON.stringify(c));return c};
 /* ===== كروت المباني في إعداد الهيكل ===== */
 MQ.bldHtml=(p,b,name,n,fc,lc)=>{
  if(!document.getElementById('bldcss')){const c=document.createElement('style');c.id='bldcss';c.textContent=`
@@ -352,7 +354,7 @@ MQ.bldStep=(st)=>{const bx=st.closest('.bld');if(!bx)return;const g=a=>+(bx.quer
 MQ.ordScope=MQ.ordScope||'';
 MQ.ordList=cfg=>MQ.ordScope?((cfg.porder[MQ.ordScope]&&cfg.porder[MQ.ordScope].length)?cfg.porder[MQ.ordScope]:cfg.order).filter(l=>MQ.LAB.includes(l)).concat(MQ.LAB.filter(l=>!(((cfg.porder[MQ.ordScope]&&cfg.porder[MQ.ordScope].length)?cfg.porder[MQ.ordScope]:cfg.order).includes(l)))):MQ.LAB;
 MQ.ordBar=cfg=>`<div class="stb" id="ordsc" style="margin:6px 0"><button type="button" data-os="" class="${MQ.ordScope?'':'on'}">ترتيب العرض (كل المشاريع)</button>${MQ.PROJ.filter(p=>!MQ.CLUBS[p]).map(p=>`<button type="button" data-os="${p}" class="${MQ.ordScope===p?'on':''}">${esc(MQ.NAMES[p])}${MQ.isCustom(cfg,p)?' ●':''}</button>`).join('')}</div>`+(MQ.ordScope?`<div class="hint-s" style="background:var(--warnweak);border-radius:10px;padding:8px 10px;color:var(--ink)">⚠ ترتيب خاص بـ <b>${esc(MQ.NAMES[MQ.ordScope])}</b>: <b>الإنذار والناقص هيتبعوا الترتيب ده</b> للمشروع ده بس. لو بدّلت بندين، البند اللي بقى بعد التاني هيتطلب لما التاني يتعمل. ${MQ.isCustom(cfg,MQ.ordScope)?'(الترتيب متغيّر عن الافتراضي)':'(لسه على الافتراضي)'}</div>`:`<div class="hint-s">ده ترتيب العرض والطباعة بس. عشان تغيّر الإنذار لمشروع معيّن اختار المشروع من فوق.</div>`);
-MQ.ordCommit=(c,arr)=>{if(MQ.ordScope){c.porder=c.porder||{};c.porder[MQ.ordScope]=arr}else{c.order=arr}localStorage.setItem('rq_struct',JSON.stringify(c));if(!MQ.ordScope)MQ.setOrder(arr);else toast('غيّرت ترتيب '+MQ.NAMES[MQ.ordScope]+' – الإنذار هيتبع الترتيب الجديد')};
+MQ.ordCommit=(c,arr)=>{if(MQ.ordScope){c.porder=c.porder||{};c.porder[MQ.ordScope]=arr}else{c.order=arr}MQ.put(JSON.stringify(c));if(!MQ.ordScope)MQ.setOrder(arr);else toast('غيّرت ترتيب '+MQ.NAMES[MQ.ordScope]+' – الإنذار هيتبع الترتيب الجديد')};
 MQ.ordCur=c=>{const o=MQ.ordScope?((c.porder&&c.porder[MQ.ordScope]&&c.porder[MQ.ordScope].length)?c.porder[MQ.ordScope]:c.order):(c.order||MQ.BASE);return MQ.LAB.filter(l=>o.includes(l)).length?o.filter(l=>MQ.LAB.includes(l)).concat(MQ.LAB.filter(l=>!o.includes(l))):MQ.LAB.slice()};
 function setupScreen(){
  const cfg=MQ.cfg();let h='';
@@ -423,9 +425,9 @@ function setupScreen(){
     MQ.chainSave(k,L);
     if(t.dataset.cn!=null)box.querySelectorAll('.chr').forEach(r=>r.querySelectorAll('select[data-ca] option').forEach(o=>{if(!o.value)return;const it=L.find(x=>x.id===o.value);if(it)o.textContent=it.n}));
     return}}
-  const c=read();if(t.closest('[data-i]')){localStorage.setItem('rq_struct',JSON.stringify(c));const bx=t.closest('[data-i]');const ce=c.ind.find(z=>String(z.id)===bx.dataset.i);if(ce){bx.querySelector('.ih span').textContent=ce.name||'عنصر جديد';bx.querySelector('.ic').textContent=ce.items.length+' بند'}return}const x=xitem(t,c);if(!x)return;
+  const c=read();if(t.closest('[data-i]')){MQ.put(JSON.stringify(c));const bx=t.closest('[data-i]');const ce=c.ind.find(z=>String(z.id)===bx.dataset.i);if(ce){bx.querySelector('.ih span').textContent=ce.name||'عنصر جديد';bx.querySelector('.ic').textContent=ce.items.length+' بند'}return}const x=xitem(t,c);if(!x)return;
   if(t.dataset.xn!=null)x.name=t.value.trim();else if(t.dataset.xg!=null)x.grp=t.value;else if(t.dataset.xa!=null)x.after=t.value;else return;
-  localStorage.setItem('rq_struct',JSON.stringify(c))};
+  MQ.put(JSON.stringify(c))};
  app.onclick=e=>{
   {const add=e.target.closest('[data-cadd]');
    if(add){const k=add.closest('.card').querySelector('.chl').dataset.k,L=MQ.chainOf(MQ.cfg(),k).map(x=>({id:x.id,n:x.n,k:x.k,a:x.a}));
@@ -445,23 +447,23 @@ function setupScreen(){
   if(mv){const c=read();const arr=MQ.ordCur(c).slice();const lab=mv.dataset.lab,i=arr.indexOf(lab),j=i+(mv.dataset.mv==='up'?-1:1);
    if(i<0||j<0||j>=arr.length)return;arr.splice(j,0,arr.splice(i,1)[0]);MQ.ordCommit(c,arr);setupScreen();return}
   const ai=e.target.closest('#addi');
-  if(ai){const c=read();c.ind.push({id:'i'+Date.now(),name:'',p:MQ.PROJ[0],grp:'ميكانيكا',items:[]});localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
+  if(ai){const c=read();c.ind.push({id:'i'+Date.now(),name:'',p:MQ.PROJ[0],grp:'ميكانيكا',items:[]});MQ.put(JSON.stringify(c));setupScreen();return}
   const di=e.target.closest('[data-idel]');
-  if(di){const c=read();const d=di.closest('[data-i]');c.ind=c.ind.filter(z=>String(z.id)!==d.dataset.i);localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
+  if(di){const c=read();const d=di.closest('[data-i]');c.ind=c.ind.filter(z=>String(z.id)!==d.dataset.i);MQ.put(JSON.stringify(c));setupScreen();return}
   const ax=e.target.closest('#addx');
-  if(ax){const c=read();c.extra.push({id:'x'+Date.now(),name:'',after:'سيلر',grp:'معماري',on:{}});localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
+  if(ax){const c=read();c.extra.push({id:'x'+Date.now(),name:'',after:'سيلر',grp:'معماري',on:{}});MQ.put(JSON.stringify(c));setupScreen();return}
   const del=e.target.closest('[data-xdel]');
-  if(del){const c=read();const d=del.closest('[data-x]');c.extra=c.extra.filter(z=>String(z.id)!==d.dataset.x);localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
+  if(del){const c=read();const d=del.closest('[data-x]');c.extra=c.extra.filter(z=>String(z.id)!==d.dataset.x);MQ.put(JSON.stringify(c));setupScreen();return}
   const t=e.target.closest('button.chip');if(!t)return;
   if(t.dataset.xb){const c=read();const x=xitem(t,c);if(!x)return;const[p,b]=t.dataset.xb.split('|');x.on=x.on||{};x.on[p]=x.on[p]||[];const i=x.on[p].indexOf(b);if(i>=0)x.on[p].splice(i,1);else x.on[p].push(b);
-   localStorage.setItem('rq_struct',JSON.stringify(c));
+   MQ.put(JSON.stringify(c));
    const on=i<0;t.style.background=on?'var(--warnweak)':'';t.style.borderColor=on?'var(--warn)':'';t.style.opacity=on?'':'.5';return}
   const p=t.closest('[data-p]').dataset.p;const c=read();
   if(t.dataset.f){const s=c[p].floors,i=s.indexOf(t.dataset.f);if(i>=0){s.splice(i,1);c[p].res=c[p].res.filter(x=>x!==t.dataset.f)}else s.push(t.dataset.f)}
   else if(t.dataset.r){const s=c[p].res,i=s.indexOf(t.dataset.r);if(i>=0)s.splice(i,1);else s.push(t.dataset.r)}
-  localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen()};
- $('#sv').onclick=()=>{localStorage.setItem('rq_struct',JSON.stringify(read()));toast('اتحفظ')};
- {const ors=$('#ordrs');if(ors)ors.onclick=()=>{const c=read();if(MQ.ordScope){delete c.porder[MQ.ordScope];localStorage.setItem('rq_struct',JSON.stringify(c))}else{c.order=MQ.BASE.slice();localStorage.setItem('rq_struct',JSON.stringify(c));MQ.setOrder(c.order)}setupScreen();toast('رجعت الترتيب الأصلي')}}
+  MQ.put(JSON.stringify(c));setupScreen()};
+ $('#sv').onclick=()=>{MQ.put(JSON.stringify(read()));toast('اتحفظ')};
+ {const ors=$('#ordrs');if(ors)ors.onclick=()=>{const c=read();if(MQ.ordScope){delete c.porder[MQ.ordScope];MQ.put(JSON.stringify(c))}else{c.order=MQ.BASE.slice();MQ.put(JSON.stringify(c));MQ.setOrder(c.order)}setupScreen();toast('رجعت الترتيب الأصلي')}}
  const rowOf=t=>t&&t.closest?t.closest('.ordr'):null;
  app.ondragstart=e=>{const r=rowOf(e.target);if(!r)return;MQ._drag=r.dataset.lab;r.classList.add('drag');try{e.dataTransfer.setData('text/plain',r.dataset.lab);e.dataTransfer.effectAllowed='move'}catch(x){}};
  app.ondragend=()=>{MQ._drag=null;app.querySelectorAll('.ordr').forEach(x=>x.classList.remove('drag','over'))};
@@ -469,7 +471,7 @@ function setupScreen(){
  app.ondrop=e=>{const r=rowOf(e.target);if(!r||!MQ._drag)return;e.preventDefault();const from=MQ._drag,to=r.dataset.lab;MQ._drag=null;if(from===to)return;
   const c=read();const arr=MQ.ordCur(c).slice();const i=arr.indexOf(from);if(i<0)return;arr.splice(i,1);const j=arr.indexOf(to);arr.splice(j<0?arr.length:j,0,from);
   MQ.ordCommit(c,arr);setupScreen()};
- $('#rs').onclick=()=>{localStorage.removeItem('rq_struct');setupScreen();toast('رجعت للافتراضي')};
+ $('#rs').onclick=()=>{MQ.put('{}');setupScreen();toast('رجعت للافتراضي')};
 }
 async function missingReport(p,flt){
  flt=flt||{b:'',f:'',g:''};
