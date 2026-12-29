@@ -10,7 +10,7 @@ MQ.ALLF=['PODIUM','الجراج','البدروم','الميزانين','GR',...A
 MQ.fidx=f=>{const i=MQ.ALLF.indexOf(f);return f==='واجهات'?100:f==='مناور'?101:i<0?99:i};
 MQ.DEF=()=>{const o=MQ.ord,R=(a,b)=>Array.from({length:b-a+1},(_,i)=>o(a+i));
  return{
- s22:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,12)],res:['GR',...R(1,12)],n:{Z1:4,Z2:4,Z3:4,Z4:4,Z5:4,Z6:4},fac:{Z1:4,Z2:3,Z3:2,Z4:3,Z5:3,Z6:3},lw:{Z1:4,Z2:2,Z3:2,Z4:2,Z5:5,Z6:1},bn:{Z1:'زون 1 (E, D)',Z2:'زون 2 (F)',Z3:'زون 3 (G, H)',Z4:'زون 4 (I)',Z5:'زون 5 (A, B)',Z6:'زون 6 (C)'}},
+ s22:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,12)],res:['GR',...R(1,12)],n:{Z1E:4,Z1D:4,Z2:4,Z3G:4,Z3H:4,Z4:4,Z5A:4,Z5B:4,Z6:4},fac:{Z1E:4,Z1D:4,Z2:3,Z3G:2,Z3H:2,Z4:3,Z5A:3,Z5B:3,Z6:3},lw:{Z1E:4,Z1D:4,Z2:2,Z3G:2,Z3H:2,Z4:2,Z5A:5,Z5B:5,Z6:1},bn:{Z1E:'زون 1 – عمارة E',Z1D:'زون 1 – عمارة D',Z2:'زون 2 (F)',Z3G:'زون 3 – عمارة G',Z3H:'زون 3 – عمارة H',Z4:'زون 4 (I)',Z5A:'زون 5 – عمارة A',Z5B:'زون 5 – عمارة B',Z6:'زون 6 (C)'}},
  jac:{floors:['البدروم','الجراج','GR','الخدمات',...R(1,13)],res:['GR',...R(1,13)],n:{'عمارة A':3,'عمارة B':4,'عمارة C':4,'عمارة D':6,'عمارة E':4,'عمارة F':4,'عمارة G':3,'عمارة H':4,'عمارة I':4,'المول جزء 1':0,'المول جزء 2':0,'المول جزء 3':0,'المول جزء 4':0},fac:{},lw:{},bn:{}},
  s1718:{floors:['PODIUM','البدروم','GR','الخدمات',...R(1,11)],res:['GR',...R(1,11)],n:{B17:6,B18:6},fac:{},lw:{},bn:{B17:'عمارة 17',B18:'عمارة 18'}},
  m37:{floors:['البدروم','GR','الميزانين','الخدمات',...R(2,13)],res:R(2,13),n:{'':7},fac:{},lw:{},bn:{'':'مروج 37'}},
@@ -31,7 +31,20 @@ MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}c
  /* v15.5.33: شيل «بدون زون» من قطعة 22 (من الإعدادات المحفوظة كمان) – باقي المشاريع زي ما هي */
  if(s.s22){['بدون زون','NO ZONE','no zone'].forEach(k=>{if(s.s22.n)delete s.s22.n[k];if(s.s22.bn)delete s.s22.bn[k];if(s.s22.fac)delete s.s22.fac[k];if(s.s22.lw)delete s.s22.lw[k]});
   (s.extra||[]).forEach(x=>{if(x.on&&Array.isArray(x.on.s22))x.on.s22=x.on.s22.filter(b=>!['بدون زون','NO ZONE','no zone'].includes(b))})}
- return s};
+ /* v15.5.43: كل عمارة في زون 1 و3 و5 لوحدها – بيتنقل الإعداد المحفوظ القديم لكل عمارة */
+  if(s.s22)for(const z in MQ.SPLIT){const keys=MQ.SPLIT[z].map(l=>z+l);
+   ['n','fac','lw'].forEach(k=>{const o=s.s22[k];if(!o||o[z]==null)return;keys.forEach(x=>o[x]=o[z]);delete o[z]});
+   const bn=s.s22.bn=s.s22.bn||{};delete bn[z];keys.forEach(x=>{if(!bn[x])bn[x]=d.s22.bn[x]});
+   (s.extra||[]).forEach(e=>{const on=e.on&&e.on.s22;if(on&&on.includes(z))e.on.s22=on.filter(x=>x!==z).concat(keys)})}
+  return s};
+/* عمارات الزونات اللي فيها عمارتين */
+MQ.SPLIT={Z1:['E','D'],Z3:['G','H'],Z5:['A','B']};
+/* صف اللوج تبع أنهي عمارة: لو العمارة مش مكتوبة بيتحسب للاتنين */
+MQ.s22b=r=>{const m=/ZONE\s*\((\d)\)/i.exec(String(r.loc||''));if(!m)return{keys:[],unk:false};
+ const z='Z'+m[1],ls=MQ.SPLIT[z];if(!ls)return{keys:[z],unk:false};
+ const tx=(String(r.raw||'')+' '+String(r.loc||'')).toUpperCase().replace(/ZONE\s*\(\d\)/g,' ');
+ const found=new Set,re=/(?:^|[^A-Z0-9_])([A-I])(?![A-Z0-9_])/g;let x;while(x=re.exec(tx))if(ls.includes(x[1]))found.add(x[1]);
+ return{keys:(found.size?[...found]:ls).map(l=>z+l),unk:!found.size}};
 MQ.NOWET={s22:['PODIUM','البدروم'],s1718:['PODIUM','البدروم'],m37:['البدروم','GR','الميزانين'],jac:['البدروم','الجراج']};
 MQ.WET=['تغذية','عزل وجه 1','عزل وجه 2','اختبار العزل','صرف'];
 MQ.dig=t=>t.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
@@ -110,7 +123,7 @@ MQ.load=async p=>{
 MQ.prep=(p,rows)=>{const res=[];
  for(const r of rows){
   if(p==='s1718'){let l=r.loc.trim();if(l==='17'||l==='18')l='B'+l;if(l!=='B17'&&l!=='B18')continue;const f=MQ.normfl(r.fl);if(f)res.push(Object.assign({},r,{b:l,f}))}
-  else if(p==='s22'){const m=/ZONE\s*\((\d)\)/i.exec(r.loc);const l=m?'Z'+m[1]:'';if(!l)continue;const f=MQ.normfl(r.fl);if(f)res.push(Object.assign({},r,{b:l,f}))}
+  else if(p==='s22'){const f=MQ.normfl(r.fl);if(f)for(const b of MQ.s22b(r).keys)res.push(Object.assign({},r,{b,f}))}
   else if(p==='jac'){
    let f=MQ.normfl(r.fl)||MQ.descfl(r.raw);
    if(!f){if(/جراج/.test(r.s))f='البدروم';else if(/الارضي|دور ارضي/.test(r.s))f='GR'}
@@ -187,18 +200,19 @@ MQ.chainHit=(cfg,kind,d)=>{const L=MQ.chainOf(cfg,kind);
 MQ.chainDesc=(cfg,kind)=>{const L=MQ.chainOf(cfg,kind),ix={};L.forEach((x,i)=>ix[x.id]=i);
  const kids={};L.forEach((x,i)=>{const j=ix[x.a];if(j==null||j===i)return;(kids[j]=kids[j]||[]).push(i)});
  return L.map((x,i)=>{const seen=new Set,st=(kids[i]||[]).slice();while(st.length){const j=st.pop();if(seen.has(j)||j===i)continue;seen.add(j);st.push(...(kids[j]||[]))}return [...seen]})};
-MQ.zn=(b,cfg,p)=>/^Z\d$/.test(b)?'زون '+b.slice(1):(MQ.bname(p,b,cfg)||b);
+MQ.zn=(b,cfg,p)=>/^Z\d[A-I]?$/.test(b)?'زون '+b[1]+(b[2]?' عمارة '+b[2]:''):(MQ.bname(p,b,cfg)||b);
 /* صفوف الواجهات/المناور: يرجع {u:[{kind,b,k,r,d}], bad:[{r,why}]} */
 MQ.prepFac=(p,rows,cfg)=>{const u=[],bad=[];
  /* v15.5.35: المناور والواجهات بتتحسب في كل المشاريع اللي فيها عدد متسجل في الإعداد (مش قطعة 22 بس) */
  const unit=r=>{
-  if(p==='s22'){const m=/ZONE\s*\((\d)\)/i.exec(String(r.loc||''));return m?'Z'+m[1]:''}
+  if(p==='s22')return r._b||'';
   if(p==='s1718'){let l=String(r.loc||'').trim().toUpperCase();if(l==='17'||l==='18')l='B'+l;return l==='B17'||l==='B18'?l:''}
   if(p==='jac'){const bl=MQ.jbs(r.loc);return bl.length===1?bl[0]:''}
   if(p==='m37')return '';
   return ''};
  const RX={fac:/(?:واجه|وجه)[اتةه]*\s*(?:رقم)?\s*\(?\s*(\d+)/,lw:/(?:منور|مناور)[اتةه]*\s*(?:رقم)?\s*\(?\s*(\d+)/};
- for(const r of rows){const fl=MQ.NORM(r.fl).replace(/\s+/g,'');const raw=MQ.dig(String(r.raw||''));
+ const X=p==='s22'?rows.flatMap(r=>{const k=MQ.s22b(r).keys;return k.length?k.map(b=>Object.assign({},r,{_b:b,_o:r})):[r]}):rows;
+  for(const r of X){const fl=MQ.NORM(r.fl).replace(/\s+/g,'');const raw=MQ.dig(String(r.raw||''));
   const flb=fl.replace(/[0-9()]/g,'');
   let kind=/^(ال)?(وجهات|واجهات|وجهة|واجهة|وجه|واجه)$/.test(flb)?'fac':/منور|مناور/.test(flb)?'lw':'';
   if(!kind&&!MQ.normfl(r.fl)&&!fl&&/منور|مناور/.test(MQ.NORM(raw)))kind='lw';
@@ -216,7 +230,8 @@ MQ.prepFac=(p,rows,cfg)=>{const u=[],bad=[];
   const hit=MQ.chainHit(cfg,kind,d);
   if(!hit.some(Boolean)){bad.push(Object.assign(info,{why:'نوع الشغل مش واضح من الوصف'}));continue}
   u.push(Object.assign(info,{hit}))}
- return{u,bad}};
+ const ok=new Set(u.map(x=>x.r._o||x.r)),seen=new Set;
+  return{u,bad:bad.filter(x=>{const o=x.r._o||x.r;if(x.r._o&&(ok.has(o)||seen.has(o)))return false;seen.add(o);return true})}};
 MQ.runFac=(p,rows,cfg)=>{const out=[],{u}=MQ.prepFac(p,rows,cfg),G={};
  for(const x of u){const key=x.kind+'|'+x.b+'|'+x.k;(G[key]=G[key]||{x,rs:[]}).rs.push(x)}
  for(const key in G){const {x,rs}=G[key],S=MQ.FSET[x.kind],L=MQ.chainOf(cfg,x.kind),D=MQ.chainDesc(cfg,x.kind);
@@ -261,11 +276,11 @@ MQ.draft=(o,cfg,logs,ctr)=>{
  const fac=o.kind==='fac'||o.kind==='lw',fn=MQ.floorTxt(o.f),apt=!fac&&o.miss&&o.miss.length?(o.miss.length>1?' شقق رقم ('+o.miss.join('-')+')':' شقة رقم ('+o.miss[0]+')'):'';
  const word=(fac&&MQ.FWORD[o.lab])||MQ.WORD[o.lab]||('تسليم اعمال '+o.lab);
  let init={};const pour=/^إذن صب/.test(o.lab),elem=/السقف/.test(o.lab)?'سقف':'اعمدة';
- const bshort=o.p==='s22'?o.b:o.p==='jac'?o.b.replace('عمارة ','عمارة (')+(o.b.startsWith('عمارة')?')':''):'';
+ const bshort=o.p==='s22'?(o.b[2]?o.b.slice(0,2)+' عمارة '+o.b[2]:o.b):o.p==='jac'?o.b.replace('عمارة ','عمارة (')+(o.b.startsWith('عمارة')?')':''):'';
  if(o.p==='s22'){
-  if(fac)init={desc:`${word} ${MQ.zn(o.b)} ${o.wk} رقم ${o.miss[0]}`,loc:'ZONE ('+o.b.slice(1)+')'};
-  else if(pour){init={loc:fn+' '+o.b,elem:elem}}
-  else init={desc:`${word}${apt} ${fn} ${o.b}`.replace(/\s+/g,' ').trim(),loc:'ZONE ('+o.b.slice(1)+')'}}
+  if(fac)init={desc:`${word} ${MQ.zn(o.b)} ${o.wk} رقم ${o.miss[0]}`,loc:'ZONE ('+o.b[1]+')'};
+  else if(pour){init={loc:fn+' '+bshort,elem:elem}}
+  else init={desc:`${word}${apt} ${fn} ${bshort}`.replace(/\s+/g,' ').trim(),loc:'ZONE ('+o.b[1]+')'}}
  else if(o.p==='jac'){
   if(pour){init={loc:`${fn} ${bshort}`.trim(),elem:elem}}
   else init={desc:`${word}${apt} ${fn} ${bshort}`.replace(/\s+/g,' ').trim()}}
@@ -477,6 +492,7 @@ async function missingReport(p,flt){
    h+='</ul>'}
   h+='</div>'}
  if(!items.length)h+='<div class="card">مفيش ناقص بالفلتر ده.</div>';
+ if(p==='s22'){const U=logs.rows.filter(r=>MQ.s22b(r).unk);if(U.length)h+=`<details class="card" style="border-color:var(--warn)"><summary><b>${U.length} ريكوست في زون 1 و3 و5 مش مكتوب فيهم اسم العمارة</b></summary><div style="font-size:13px;margin:4px 0">اتحسبوا للعمارتين. اكتب اسم العمارة في الوصف في اللوج عشان كل عمارة تتحسب لوحدها.</div><ul style="margin:4px 0;font-size:13px">${U.map(r=>`<li>${esc(r.nu)} – ${esc(r.raw)} (${esc(r.loc)})</li>`).join('')}</ul></details>`}
  {const bad=MQ.facBad(p,logs.rows,cfg);if(bad.length)h+=`<div class="card" style="border-color:var(--warn)"><b>ريكوستات واجهات/مناور معرفتش أطابقها (${bad.length})</b><div style="font-size:13px;margin:4px 0">دي مش داخلة في حساب الناقص فوق. صلّح الوصف في اللوج أو الإعداد وهتتحسب.</div><ul style="margin:4px 0;padding:0;list-style:none">${bad.map(x=>`<li style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">${esc(x.r.nu)} · ${esc(String(x.r.raw).replace(/\s+/g,' ').trim())}<br><small>${esc(x.why)}</small></li>`).join('')}</ul></div>`}
  app.innerHTML=h;
  const re=()=>missingReport(p,{b:($('#fb')||{}).value||'',f:$('#ff').value,g:$('#fg').value,m:$('#fm').value});
