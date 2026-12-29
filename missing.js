@@ -717,3 +717,45 @@ MQ.deliverPdf=async fs=>{
 };
 /* طبّق ترتيب البنود المحفوظ */
 try{MQ.setOrder(MQ.cfg().order)}catch(e){}
+
+/* ===== ملخص الشغل في الصفحة الرئيسية + تذكيرات + تقرير للطباعة ===== */
+MQ.sumCompute=async()=>{
+ const cfg=MQ.cfg(),done=MQ.done(),today=new Date();today.setHours(0,0,0,0);
+ const rows=[],rem=[];
+ for(const p of MQ.PROJ){
+  let logs=null;try{logs=await MQ.load(p)}catch(e){}
+  if(!logs){rows.push({p,name:MQ.NAMES[p],nolog:1});continue}
+  let closed=0,pend=0,old=0,oldMax=0;
+  logs.rows.forEach(o=>{if(o.k==='d')closed++;else if(o.k==='p'){pend++;const d=o.date&&new Date(o.date);if(d&&!isNaN(d)){const a=Math.floor((today-d)/864e5);if(a>=7){old++;if(a>oldMax)oldMax=a}}}});
+  let miss=0;const by={};
+  try{MQ.STRICT=false;const its=MQ.run(p,logs.rows,cfg).filter(o=>!done[[o.p,o.lab,o.b,o.f,(o.miss||[]).join(',')].join('|')]);miss=its.length;its.forEach(o=>{const g=o.grp||'أخرى';by[g]=(by[g]||0)+1})}catch(e){}
+  rows.push({p,name:MQ.NAMES[p],total:logs.rows.length,closed,pend,old,oldMax,miss,by});
+  if(miss)rem.push({t:'miss',p,n:miss,txt:MQ.NAMES[p]+': '+miss+' ريكوست ناقص'});
+  if(old)rem.push({t:'old',p,n:old,txt:MQ.NAMES[p]+': '+old+' طلب معلق من أكتر من أسبوع (أقدم واحد '+oldMax+' يوم)'});
+ }
+ {const nl=rows.filter(r=>r.nolog);if(nl.length)rem.push({t:'nolog',n:nl.length,txt:'مفيش لوج متحمّل لـ'+nl.length+' مشروع ('+nl.map(r=>r.name).join('، ')+') – ارفعه عشان الناقص والمتابعة يشتغلوا'})}
+ const o={ts:Date.now(),rows,rem};try{localStorage.setItem('rq_sum',JSON.stringify(o))}catch(e){}
+ return o};
+MQ.sumHtml=(o,forPrint)=>{
+ const esc2=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const tm=new Date(o.ts).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'});
+ const T=o.rows.reduce((a,r)=>{a.miss+=r.miss||0;a.pend+=r.pend||0;a.closed+=r.closed||0;return a},{miss:0,pend:0,closed:0});
+ const th='padding:7px 8px;text-align:right;font-size:12.5px;background:#0f3d6e;color:#fff',td='padding:7px 8px;border-bottom:1px solid #d9e1ec;font-size:13.5px';
+ const tbl=`<table style="width:100%;border-collapse:collapse"><thead><tr><th style="${th}">المشروع</th><th style="${th}">مقفول</th><th style="${th}">معلق</th><th style="${th}">ناقص</th><th style="${th}">ناقص حسب التخصص</th></tr></thead><tbody>`+o.rows.map(r=>r.nolog?`<tr><td style="${td}">${esc2(r.name)}</td><td style="${td};color:#8a95a5" colspan="4">مفيش لوج متحمّل</td></tr>`:`<tr><td style="${td}"><b>${esc2(r.name)}</b></td><td style="${td}">${r.closed}</td><td style="${td};${r.old?'color:#b45309;font-weight:700':''}">${r.pend}${r.old?' ('+r.old+' قديم)':''}</td><td style="${td};${r.miss?'color:#b91c1c;font-weight:800':'color:#15803d'}">${r.miss}</td><td style="${td};font-size:12.5px">${Object.entries(r.by||{}).map(([g,n])=>esc2(g)+' '+n).join(' · ')||'—'}</td></tr>`).join('')+`</tbody></table>`;
+ const rl=o.rem.length?'<ul style="margin:8px 0 0;padding:0 18px;line-height:2">'+o.rem.map(x=>`<li style="font-size:14px">${x.t==='miss'?'🔴':x.t==='old'?'🟠':'⚪'} ${esc2(x.txt)}</li>`).join('')+'</ul>':'<div style="margin-top:6px;color:#15803d;font-weight:700">✅ مفيش تذكيرات. كل حاجة تمام.</div>';
+ const kp=(l,v,c)=>`<div style="flex:1;min-width:90px;background:${forPrint?'#f1f5f9':'var(--bg)'};border-radius:12px;padding:8px 10px;text-align:center"><div style="font-size:12px;color:${forPrint?'#475569':'var(--mut)'}">${l}</div><div style="font-size:22px;font-weight:800;color:${c}">${v}</div></div>`;
+ return {tm,html:`<div style="display:flex;gap:8px;margin:8px 0">${kp('ريكوستات ناقصة',T.miss,'#b91c1c')}${kp('طلبات معلقة',T.pend,'#b45309')}${kp('طلبات مقفولة',T.closed,'#15803d')}</div><div style="overflow-x:auto">${tbl}</div><div style="margin-top:10px"><b>🔔 تذكيرات</b>${rl}</div>`}};
+MQ.sumPrint=o=>{
+ const {tm,html}=MQ.sumHtml(o,true);
+ const fr=document.createElement('iframe');fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';document.body.appendChild(fr);
+ const d=fr.contentWindow.document;d.open();d.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>ملخص المشاريع</title><style>@page{size:A4;margin:14mm}body{font-family:Tahoma,Arial,sans-serif;color:#0b1b2f}h1{font-size:20px;margin:0 0 2px;color:#0f3d6e}small{color:#475569}</style></head><body><h1>ProDoc – ملخص المشاريع</h1><small>تقرير بتاريخ ${tm}</small>${html}</body></html>`);d.close();
+ setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){toast('الطباعة مش متاحة هنا')}setTimeout(()=>fr.remove(),4000)},400)};
+MQ.homeCard=async box=>{
+ if(!box)return;
+ box.innerHTML='<div class="card" id="hsc"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px">📋 ملخص الشغل والتذكيرات</b><span id="hst" style="margin-inline-start:auto;font-size:12px;color:var(--mut)"></span></div><div id="hsb" style="margin-top:6px;color:var(--mut)">جاري التحديث...</div><div class="actions" style="margin:10px 0 0" id="hsa"></div></div>';
+ const paint=(o,fresh)=>{const x=MQ.sumHtml(o,false);$('#hsb').innerHTML=x.html;$('#hst').textContent=(fresh?'اتحدّث ':'آخر تحديث ')+x.tm;
+  $('#hsa').innerHTML='<button class="primary" id="hsp">🖨 طباعة التقرير</button><button class="secondary" id="hsr">↻ تحديث</button>';
+  $('#hsp').onclick=()=>MQ.sumPrint(o);$('#hsr').onclick=()=>MQ.homeCard(box)};
+ try{const c=JSON.parse(localStorage.getItem('rq_sum')||'null');if(c&&c.rows)paint(c,false)}catch(e){}
+ try{const o=await MQ.sumCompute();if(document.body.contains(box))paint(o,true)}catch(e){const b=$('#hsb');if(b&&!localStorage.getItem('rq_sum'))b.textContent='مقدرتش أحسب الملخص: '+(e.message||'')}};
+try{const b0=document.querySelector('#hsum');if(b0&&!b0.innerHTML)MQ.homeCard(b0)}catch(e){}
