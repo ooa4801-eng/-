@@ -20,6 +20,7 @@ MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}c
  if(!Array.isArray(s.extra))s.extra=[{id:'ceramic',name:'سيراميك',after:'سيلر',grp:'معماري',on:{}}];
  if(!Array.isArray(s.ind))s.ind=[];
  if(!Array.isArray(s.order)||!s.order.length)s.order=MQ.BASE.slice();
+ if(!s.porder||typeof s.porder!=='object'||Array.isArray(s.porder))s.porder={};
  /* v15.5.35: سلاسل المناور والوجهات (بتتحفظ مع إعداد الهيكل) */
  if(!s.chain||typeof s.chain!=='object'||Array.isArray(s.chain))s.chain={};
  ['fac','lw'].forEach(k=>{const c=s.chain[k];
@@ -78,6 +79,11 @@ MQ.DESC=MQ.LAB.map(l=>[...MQ.desc(l)].map(x=>MQ.LAB.indexOf(x)).filter(i=>i>=0))
 MQ.BASE=MQ.LAB.slice();
 MQ.labIdx=l=>{const i=MQ.LAB.indexOf(l);return i<0?999:i};
 MQ.reindex=()=>{MQ.LAB=MQ.ITEMS.map(x=>x[0]);MQ.DESC=MQ.LAB.map(l=>[...MQ.desc(l)].map(x=>MQ.LAB.indexOf(x)).filter(i=>i>=0))};
+/* ترتيب خاص بمشروع: العلاقات الأصلية بين البنود بتتحفظ، لكن اتجاهها بيتبع الترتيب المخصص (لو بدّلت بندين الإنذار بيتبدّل معاهم) */
+MQ.descFor=(p,cfg)=>{const ord=cfg&&cfg.porder&&cfg.porder[p];if(!Array.isArray(ord)||!ord.length)return MQ.DESC;
+ const pos={};ord.forEach((l,i)=>pos[l]=i);MQ.LAB.forEach(l=>{if(pos[l]==null)pos[l]=1000+MQ.BASE.indexOf(l)});
+ return MQ.LAB.map((l,i)=>{const o=[];MQ.LAB.forEach((l2,j)=>{if(i===j)return;if((MQ.DESC[i].includes(j)||MQ.DESC[j].includes(i))&&pos[l2]>pos[l])o.push(j)});return o})};
+MQ.isCustom=(cfg,p)=>{const o=cfg.porder&&cfg.porder[p];return Array.isArray(o)&&o.length>0&&o.join('|')!==MQ.BASE.join('|')};
 MQ.setOrder=arr=>{if(!Array.isArray(arr)||!arr.length)return;const by={};MQ.ITEMS.forEach(it=>by[it[0]]=it);
  const seen=new Set(),out=[];arr.forEach(l=>{const it=by[l];if(it&&!seen.has(l)){seen.add(l);out.push(it)}});
  MQ.ITEMS.forEach(it=>{if(!seen.has(it[0]))out.push(it)});
@@ -116,11 +122,11 @@ MQ.prep=(p,rows)=>{const res=[];
   else if(p==='m37'){let f=MQ.normfl(r.fl)||MQ.descfl(r.raw);if(f==='PODIUM')f='البدروم';if(f)res.push(Object.assign({},r,{b:'',f}))}
  }
  return res};
-MQ.run0=(p,rows,cfg)=>{
+MQ.run0=(p,rows,cfg)=>{const DS=MQ.descFor(p,cfg);
  if(MQ.CLUBS[p]){
   const out=[],have=MQ.ITEMS.map(x=>rows.filter(x[3]));
   MQ.ITEMS.forEach((it,i)=>{if(have[i].length)return;
-   const later=MQ.DESC[i].filter(j=>have[j].length).map(j=>MQ.LAB[j]);
+   const later=DS[i].filter(j=>have[j].length).map(j=>MQ.LAB[j]);
    if(later.length)out.push({p,b:'',f:'',lab:it[0],kind:'club',miss:null,grp:it[2],due:'',text:`مفيش ريكوست ${it[0]} في ${MQ.NAMES[p]} مع إن ${later.join(' و')} اتعمل.`});else if(MQ.STRICT)out.push({p,b:'',f:'',lab:it[0],kind:'club',miss:null,grp:it[2],due:'',text:`مفيش ريكوست ${it[0]} في ${MQ.NAMES[p]}.`})});
   return out}
  const ST=cfg[p],fl=new Set(ST.floors),rs=new Set(ST.res),units={};
@@ -134,9 +140,9 @@ MQ.run0=(p,rows,cfg)=>{
   const cov=[],unn=[];
   have.forEach(m=>{const c=new Set;let un=false;for(const r of m){const a=MQ.apts(r.s);if(a.size)a.forEach(x=>c.add(x));else un=true}cov.push(c);unn.push(un)});
   const started=(j,a)=>have[j].length>0&&(MQ.ITEMS[j][1]==='floor'||unn[j]||a==null||cov[j].has(a)||cov[j].size===0);
-  const dueDate=(i,a)=>{let d='';for(const j of MQ.DESC[i])if(started(j,a))for(const r of have[j])if(r.date&&(!d||r.date<d))d=r.date;return d};
+  const dueDate=(i,a)=>{let d='';for(const j of DS[i])if(started(j,a))for(const r of have[j])if(r.date&&(!d||r.date<d))d=r.date;return d};
   MQ.ITEMS.forEach((it,i)=>{const lab=it[0],lvl=it[1];if(nw&&MQ.WET.includes(lab))return;
-   const dueA=a=>MQ.STRICT||MQ.DESC[i].some(j=>started(j,a));
+   const dueA=a=>MQ.STRICT||DS[i].some(j=>started(j,a));
    if(lvl==='floor'||!all.length){if(have[i].length)return;if(dueA(null))out.push({p,b:u.b,f:u.f,lab,kind:lvl==='floor'?'floor':'apts',miss:null,grp:it[2],due:dueDate(i,null)});return}
    if(have[i].length&&unn[i])return;
    const miss=all.filter(a=>!cov[i].has(a)&&dueA(a));
@@ -328,9 +334,14 @@ MQ.bldStep=(st)=>{const bx=st.closest('.bld');if(!bx)return;const g=a=>+(bx.quer
  const v={n:g('data-b'),lc:g('data-lc'),fc:g('data-fc')};const lim={n:40,lc:20,fc:30}[st.dataset.step];
  v[st.dataset.step]=Math.max(0,Math.min(lim,v[st.dataset.step]+(+st.dataset.d)));
  const nm=bx.querySelector('.bn').textContent;const tmp=document.createElement('div');tmp.innerHTML=MQ.bldHtml(bx.dataset.pp,bx.dataset.bld,nm,v.n,v.fc,v.lc);bx.replaceWith(tmp.firstElementChild)};
+MQ.ordScope=MQ.ordScope||'';
+MQ.ordList=cfg=>MQ.ordScope?((cfg.porder[MQ.ordScope]&&cfg.porder[MQ.ordScope].length)?cfg.porder[MQ.ordScope]:cfg.order).filter(l=>MQ.LAB.includes(l)).concat(MQ.LAB.filter(l=>!(((cfg.porder[MQ.ordScope]&&cfg.porder[MQ.ordScope].length)?cfg.porder[MQ.ordScope]:cfg.order).includes(l)))):MQ.LAB;
+MQ.ordBar=cfg=>`<div class="stb" id="ordsc" style="margin:6px 0"><button type="button" data-os="" class="${MQ.ordScope?'':'on'}">ترتيب العرض (كل المشاريع)</button>${MQ.PROJ.filter(p=>!MQ.CLUBS[p]).map(p=>`<button type="button" data-os="${p}" class="${MQ.ordScope===p?'on':''}">${esc(MQ.NAMES[p])}${MQ.isCustom(cfg,p)?' ●':''}</button>`).join('')}</div>`+(MQ.ordScope?`<div class="hint-s" style="background:var(--warnweak);border-radius:10px;padding:8px 10px;color:var(--ink)">⚠ ترتيب خاص بـ <b>${esc(MQ.NAMES[MQ.ordScope])}</b>: <b>الإنذار والناقص هيتبعوا الترتيب ده</b> للمشروع ده بس. لو بدّلت بندين، البند اللي بقى بعد التاني هيتطلب لما التاني يتعمل. ${MQ.isCustom(cfg,MQ.ordScope)?'(الترتيب متغيّر عن الافتراضي)':'(لسه على الافتراضي)'}</div>`:`<div class="hint-s">ده ترتيب العرض والطباعة بس. عشان تغيّر الإنذار لمشروع معيّن اختار المشروع من فوق.</div>`);
+MQ.ordCommit=(c,arr)=>{if(MQ.ordScope){c.porder=c.porder||{};c.porder[MQ.ordScope]=arr}else{c.order=arr}localStorage.setItem('rq_struct',JSON.stringify(c));if(!MQ.ordScope)MQ.setOrder(arr);else toast('غيّرت ترتيب '+MQ.NAMES[MQ.ordScope]+' – الإنذار هيتبع الترتيب الجديد')};
+MQ.ordCur=c=>{const o=MQ.ordScope?((c.porder&&c.porder[MQ.ordScope]&&c.porder[MQ.ordScope].length)?c.porder[MQ.ordScope]:c.order):(c.order||MQ.BASE);return MQ.LAB.filter(l=>o.includes(l)).length?o.filter(l=>MQ.LAB.includes(l)).concat(MQ.LAB.filter(l=>!o.includes(l))):MQ.LAB.slice()};
 function setupScreen(){
  const cfg=MQ.cfg();let h='';
- h+=`<div class="card"><b>ترتيب البنود</b><div class="hint-s">رتّب البنود زي ما تحب: اضغط ▲ و▼ أو اسحب البند بصباعك. الترتيب بيتحفظ على الجهاز وبيتطبّق على شاشة الناقص وتقرير/طباعة الـ PDF. (سلسلة الشقق «إمتى البند يبقى مطلوب» زي ما هي تحت – التغيير هنا لترتيب العرض والطباعة بس. سلسلة المناور والوجهات بقت تتعدّل من تحت، في كارت «سلسلة بنود الوجهات» و«سلسلة بنود المناور».)</div><div class="ord" id="ordl">${MQ.LAB.map((l,i)=>`<div class="ordr" draggable="true" data-lab="${esc(l)}"><span class="h">⠿</span><span class="n">${i+1}</span><span class="t">${esc(l)}</span><span class="b"><button type="button" data-mv="up" data-lab="${esc(l)}" ${i===0?'disabled':''} aria-label="طلّع">▲</button><button type="button" data-mv="down" data-lab="${esc(l)}" ${i===MQ.LAB.length-1?'disabled':''} aria-label="نزّل">▼</button></span></div>`).join('')}</div><button type="button" class="secondary full" id="ordrs" style="margin-top:10px">رجّع الترتيب الأصلي</button><details style="margin-top:12px"><summary style="cursor:pointer;font-size:13.5px;font-weight:800;color:var(--pri)">السلسلة (إمتى البند يبقى مطلوب)</summary><div style="font-size:13px;line-height:1.9;margin-top:6px;color:var(--mut)">نجارة / حدادة / إذن صب أعمدة ← السقف ← قد المباني ← رفع المباني ← طرطشة وفايبر ← بؤج وأوتار ← (علب ومواسير وشدادات + صرف التكييف) ← ملو المحارة ← معجون ← سيلر<br><b>سلسلة المياه:</b> تغذية ← عزل وجه 1 ← عزل وجه 2 ← اختبار العزل ← صرف (مستقلة عن المحارة، ومش بتتطلب في البدروم والجراج).<br><b>الواجهات:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← تركيب GRC ← معالجة GRC ← دهان سيلر ← دهان مادة حوائط وGRC ← دهانات GRC (وتركيب طوب سورناجة وقرميد السطح مستقلين). <b>المناور:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← دهان مادة. نفس البنود على كل الواجهات وكل المناور.<br>أي بند بيتحسب ناقص بس لو فيه خطوة بعده في نفس السلسلة اتطلبت.</div></details></div>`;
+ h+=`<div class="card"><b>ترتيب البنود</b><div class="hint-s">رتّب البنود زي ما تحب: اضغط ▲ و▼ أو اسحب البند بصباعك. الترتيب بيتحفظ على الجهاز وبيتطبّق على شاشة الناقص وتقرير/طباعة الـ PDF. (سلسلة الشقق «إمتى البند يبقى مطلوب» زي ما هي تحت – التغيير هنا لترتيب العرض والطباعة بس. سلسلة المناور والوجهات بقت تتعدّل من تحت، في كارت «سلسلة بنود الوجهات» و«سلسلة بنود المناور».)</div>${MQ.ordBar(cfg)}<div class="ord" id="ordl">${MQ.ordList(cfg).map((l,i,A)=>`<div class="ordr" draggable="true" data-lab="${esc(l)}"><span class="h">⠿</span><span class="n">${i+1}</span><span class="t">${esc(l)}</span><span class="b"><button type="button" data-mv="up" data-lab="${esc(l)}" ${i===0?'disabled':''} aria-label="طلّع">▲</button><button type="button" data-mv="down" data-lab="${esc(l)}" ${i===A.length-1?'disabled':''} aria-label="نزّل">▼</button></span></div>`).join('')}</div><button type="button" class="secondary full" id="ordrs" style="margin-top:10px">${MQ.ordScope?'رجّع ترتيب المشروع ده للافتراضي':'رجّع الترتيب الأصلي'}</button><details style="margin-top:12px"><summary style="cursor:pointer;font-size:13.5px;font-weight:800;color:var(--pri)">السلسلة (إمتى البند يبقى مطلوب)</summary><div style="font-size:13px;line-height:1.9;margin-top:6px;color:var(--mut)">نجارة / حدادة / إذن صب أعمدة ← السقف ← قد المباني ← رفع المباني ← طرطشة وفايبر ← بؤج وأوتار ← (علب ومواسير وشدادات + صرف التكييف) ← ملو المحارة ← معجون ← سيلر<br><b>سلسلة المياه:</b> تغذية ← عزل وجه 1 ← عزل وجه 2 ← اختبار العزل ← صرف (مستقلة عن المحارة، ومش بتتطلب في البدروم والجراج).<br><b>الواجهات:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← تركيب GRC ← معالجة GRC ← دهان سيلر ← دهان مادة حوائط وGRC ← دهانات GRC (وتركيب طوب سورناجة وقرميد السطح مستقلين). <b>المناور:</b> طرطشة وفايبر ← بؤج وأوتار ← ملو المحارة ← دهان مادة. نفس البنود على كل الواجهات وكل المناور.<br>أي بند بيتحسب ناقص بس لو فيه خطوة بعده في نفس السلسلة اتطلبت.</div></details></div>`;
  h+=MQ.chainCard(cfg,'fac')+MQ.chainCard(cfg,'lw');
  for(const p of MQ.PROJ){const s=cfg[p];
   if(MQ.CLUBS[p]){h+=`<div class="card" data-p="${p}"><b>${MQ.NAMES[p]}</b><div style="font-size:13px;line-height:1.8;margin-top:4px">نادي: مفيش أماكن معرّفة. التقرير بيتابع اللوج كله بنفس ترتيب البنود، وبيطلع أي بند معروف اتنسى وفي بنود بعده اتعملت. أي ريكوست لشغل مش من البنود المعروفة (طرق، أسفلت، نجيل، تنسيق حدائق...) بيتجاهل تماماً.</div></div>`;continue}
@@ -413,10 +424,11 @@ function setupScreen(){
     else if(e.target.closest('[data-cd]')&&i<L.length-1){L.splice(i+1,0,L.splice(i,1)[0])}
     else return;
     MQ.chainSave(k,L);setupScreen();return}}
+  const osb=e.target.closest('[data-os]');if(osb){MQ.ordScope=osb.dataset.os;setupScreen();return}
   const stp=e.target.closest('[data-step]');if(stp){MQ.bldStep(stp);return}
   const mv=e.target.closest('[data-mv]');
-  if(mv){const c=read();const arr=(c.order||MQ.BASE).slice();const lab=mv.dataset.lab,i=arr.indexOf(lab),j=i+(mv.dataset.mv==='up'?-1:1);
-   if(i<0||j<0||j>=arr.length)return;arr.splice(j,0,arr.splice(i,1)[0]);c.order=arr;localStorage.setItem('rq_struct',JSON.stringify(c));MQ.setOrder(arr);setupScreen();return}
+  if(mv){const c=read();const arr=MQ.ordCur(c).slice();const lab=mv.dataset.lab,i=arr.indexOf(lab),j=i+(mv.dataset.mv==='up'?-1:1);
+   if(i<0||j<0||j>=arr.length)return;arr.splice(j,0,arr.splice(i,1)[0]);MQ.ordCommit(c,arr);setupScreen();return}
   const ai=e.target.closest('#addi');
   if(ai){const c=read();c.ind.push({id:'i'+Date.now(),name:'',p:MQ.PROJ[0],grp:'ميكانيكا',items:[]});localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen();return}
   const di=e.target.closest('[data-idel]');
@@ -434,14 +446,14 @@ function setupScreen(){
   else if(t.dataset.r){const s=c[p].res,i=s.indexOf(t.dataset.r);if(i>=0)s.splice(i,1);else s.push(t.dataset.r)}
   localStorage.setItem('rq_struct',JSON.stringify(c));setupScreen()};
  $('#sv').onclick=()=>{localStorage.setItem('rq_struct',JSON.stringify(read()));toast('اتحفظ')};
- {const ors=$('#ordrs');if(ors)ors.onclick=()=>{const c=read();c.order=MQ.BASE.slice();localStorage.setItem('rq_struct',JSON.stringify(c));MQ.setOrder(c.order);setupScreen();toast('رجعت الترتيب الأصلي')}}
+ {const ors=$('#ordrs');if(ors)ors.onclick=()=>{const c=read();if(MQ.ordScope){delete c.porder[MQ.ordScope];localStorage.setItem('rq_struct',JSON.stringify(c))}else{c.order=MQ.BASE.slice();localStorage.setItem('rq_struct',JSON.stringify(c));MQ.setOrder(c.order)}setupScreen();toast('رجعت الترتيب الأصلي')}}
  const rowOf=t=>t&&t.closest?t.closest('.ordr'):null;
  app.ondragstart=e=>{const r=rowOf(e.target);if(!r)return;MQ._drag=r.dataset.lab;r.classList.add('drag');try{e.dataTransfer.setData('text/plain',r.dataset.lab);e.dataTransfer.effectAllowed='move'}catch(x){}};
  app.ondragend=()=>{MQ._drag=null;app.querySelectorAll('.ordr').forEach(x=>x.classList.remove('drag','over'))};
  app.ondragover=e=>{const r=rowOf(e.target);if(!r||!MQ._drag)return;e.preventDefault();app.querySelectorAll('.ordr').forEach(x=>x.classList.remove('over'));r.classList.add('over')};
  app.ondrop=e=>{const r=rowOf(e.target);if(!r||!MQ._drag)return;e.preventDefault();const from=MQ._drag,to=r.dataset.lab;MQ._drag=null;if(from===to)return;
-  const c=read();const arr=(c.order||MQ.BASE).slice();const i=arr.indexOf(from);if(i<0)return;arr.splice(i,1);const j=arr.indexOf(to);arr.splice(j<0?arr.length:j,0,from);
-  c.order=arr;localStorage.setItem('rq_struct',JSON.stringify(c));MQ.setOrder(arr);setupScreen()};
+  const c=read();const arr=MQ.ordCur(c).slice();const i=arr.indexOf(from);if(i<0)return;arr.splice(i,1);const j=arr.indexOf(to);arr.splice(j<0?arr.length:j,0,from);
+  MQ.ordCommit(c,arr);setupScreen()};
  $('#rs').onclick=()=>{localStorage.removeItem('rq_struct');setupScreen();toast('رجعت للافتراضي')};
 }
 async function missingReport(p,flt){
