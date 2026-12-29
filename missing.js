@@ -125,7 +125,7 @@ MQ.load=async p=>{
 MQ.prep=(p,rows)=>{const res=[];
  for(const r of rows){
   if(p==='s1718'){let l=r.loc.trim();if(l==='17'||l==='18')l='B'+l;if(l!=='B17'&&l!=='B18')continue;const f=MQ.normfl(r.fl);if(f)res.push(Object.assign({},r,{b:l,f}))}
-  else if(p==='s22'){const f=MQ.normfl(r.fl);if(f)for(const b of MQ.s22b(r).keys)res.push(Object.assign({},r,{b,f}))}
+  else if(p==='s22'){const f=MQ.normfl(r.fl);if(f){const ks=MQ.s22b(r).keys;/* v15.5.45: الإنشائي بالزون كله */const z=ks.length?ks[0].slice(0,2):'';for(const b of MQ.SPLIT[z]?ks.concat(z):ks)res.push(Object.assign({},r,{b,f}))}}
   else if(p==='jac'){
    let f=MQ.normfl(r.fl)||MQ.descfl(r.raw);
    if(!f){if(/جراج/.test(r.s))f='البدروم';else if(/الارضي|دور ارضي/.test(r.s))f='GR'}
@@ -147,7 +147,8 @@ MQ.run0=(p,rows,cfg)=>{const DS=MQ.descFor(p,cfg);
  const ST=cfg[p],fl=new Set(ST.floors),rs=new Set(ST.res),units={};
  for(const r of MQ.prep(p,rows)){if(!fl.has(r.f))continue;const k=r.b+'|'+r.f;(units[k]=units[k]||{b:r.b,f:r.f,rows:[]}).rows.push(r)}
  const out=[];
- for(const k in units){const u=units[k],n=ST.n[u.b];
+ for(const k in units){const u=units[k],sp=p==='s22'&&MQ.SPLIT[u.b],bld=p==='s22'&&/^Z\d[A-I]$/.test(u.b),n=sp?ST.n[u.b+sp[0]]:ST.n[u.b];
+   const skip=g=>sp?g!=='إنشائي':bld&&g==='إنشائي';
   let all=[];if(n&&rs.has(u.f))all=Array.from({length:n},(_,i)=>i+1);
   let have=MQ.ITEMS.map(x=>u.rows.filter(x[3]));
   const nw=(MQ.NOWET[p]||[]).includes(u.f);
@@ -156,14 +157,14 @@ MQ.run0=(p,rows,cfg)=>{const DS=MQ.descFor(p,cfg);
   have.forEach(m=>{const c=new Set;let un=false;for(const r of m){const a=MQ.apts(r.s);if(a.size)a.forEach(x=>c.add(x));else un=true}cov.push(c);unn.push(un)});
   const started=(j,a)=>have[j].length>0&&(MQ.ITEMS[j][1]==='floor'||unn[j]||a==null||cov[j].has(a)||cov[j].size===0);
   const dueDate=(i,a)=>{let d='';for(const j of DS[i])if(started(j,a))for(const r of have[j])if(r.date&&(!d||r.date<d))d=r.date;return d};
-  MQ.ITEMS.forEach((it,i)=>{const lab=it[0],lvl=it[1];if(nw&&MQ.WET.includes(lab))return;
+  MQ.ITEMS.forEach((it,i)=>{const lab=it[0],lvl=it[1];if(skip(it[2]))return;if(nw&&MQ.WET.includes(lab))return;
    const dueA=a=>MQ.STRICT||DS[i].some(j=>started(j,a));
    if(lvl==='floor'||!all.length){if(have[i].length)return;if(dueA(null))out.push({p,b:u.b,f:u.f,lab,kind:lvl==='floor'?'floor':'apts',miss:null,grp:it[2],due:dueDate(i,null)});return}
    if(have[i].length&&unn[i])return;
    const miss=all.filter(a=>!cov[i].has(a)&&dueA(a));
    if(miss.length){let d='';miss.forEach(a=>{const x=dueDate(i,a);if(x&&(!d||x<d))d=x});out.push({p,b:u.b,f:u.f,lab,kind:'apts',miss,grp:it[2],due:d})}
   });
-  (cfg.extra||[]).forEach(x=>{if(!x.name)return;const on=x.on&&x.on[p];if(!on||!on.includes(u.b))return;
+  (cfg.extra||[]).forEach(x=>{if(!x.name)return;const on=x.on&&x.on[p];if(!on||skip(x.grp||'معماري')||!(sp?sp.some(l=>on.includes(u.b+l)):on.includes(u.b)))return;
    const nm=MQ.NORM(x.name);if(!nm)return;const m=u.rows.filter(r=>r.s.includes(nm));
    const cov=new Set;let un=false;for(const r of m){const a=MQ.apts(r.s);if(a.size)a.forEach(y=>cov.add(y));else un=true}
    const aj=MQ.LAB.indexOf(x.after);
@@ -250,7 +251,7 @@ MQ.runInd=(p,rows,cfg)=>{const out=[];
    out.push({p,b:'',f:'عناصر',lab:it,kind:'ind',ename:e.name,miss:null,grp:e.grp||'ميكانيكا',due:'',text:`${e.name} ملوش ريكوست ${it}.`})})});
  return out};
 MQ.run=(p,rows,cfg)=>{const o=MQ.run0(p,rows,cfg);const ind=MQ.runInd(p,rows,cfg);if(MQ.CLUBS[p])return o.concat(ind);const f=MQ.runFac(p,rows,cfg);f.forEach(z=>z.text=MQ.sent(z,cfg));return o.concat(f,ind)};
-MQ.bname=(p,b,cfg)=>{const n=(cfg[p].bn||{})[b];if(n)return n;return b};
+MQ.bname=(p,b,cfg)=>{if(p==='s22'&&MQ.SPLIT[b])return 'زون '+b[1]+' ('+MQ.SPLIT[b].join(', ')+') – إنشائي';const n=(cfg[p].bn||{})[b];if(n)return n;return b};
 MQ.floorTxt=f=>f==='واجهات'||f==='مناور'?'':f==='PODIUM'?'البوديوم':f==='الخدمات'?'الخدمات':f==='البدروم'?'البدروم':f==='الجراج'?'الجراج':f==='الميزانين'?'الميزانين':'الدور '+MQ.FN[f];
 MQ.sent=(o,cfg)=>{
  if(o.kind==='fac'||o.kind==='lw')return`${MQ.zn(o.b,cfg,o.p)} ${o.wk} رقم ${o.miss[0]} ملهاش ريكوست ${o.lab}.`;
@@ -494,7 +495,7 @@ async function missingReport(p,flt){
    h+='</ul>'}
   h+='</div>'}
  if(!items.length)h+='<div class="card">مفيش ناقص بالفلتر ده.</div>';
- if(p==='s22'){const U=logs.rows.filter(r=>MQ.s22b(r).unk);if(U.length)h+=`<details class="card" style="border-color:var(--warn)"><summary><b>${U.length} ريكوست في زون 1 و3 و5 مش مكتوب فيهم اسم العمارة</b></summary><div style="font-size:13px;margin:4px 0">اتحسبوا للعمارتين. اكتب اسم العمارة في الوصف في اللوج عشان كل عمارة تتحسب لوحدها.</div><ul style="margin:4px 0;font-size:13px">${U.map(r=>`<li>${esc(r.nu)} – ${esc(r.raw)} (${esc(r.loc)})</li>`).join('')}</ul></details>`}
+ if(p==='s22'){const U=logs.rows.filter(r=>r.T!=='CIVIL'&&r.sh!=='CPR'&&MQ.s22b(r).unk);if(U.length)h+=`<details class="card" style="border-color:var(--warn)"><summary><b>${U.length} ريكوست في زون 1 و3 و5 مش مكتوب فيهم اسم العمارة</b></summary><div style="font-size:13px;margin:4px 0">اتحسبوا للعمارتين. اكتب اسم العمارة في الوصف في اللوج عشان كل عمارة تتحسب لوحدها.</div><ul style="margin:4px 0;font-size:13px">${U.map(r=>`<li>${esc(r.nu)} – ${esc(r.raw)} (${esc(r.loc)})</li>`).join('')}</ul></details>`}
  {const bad=MQ.facBad(p,logs.rows,cfg);if(bad.length)h+=`<div class="card" style="border-color:var(--warn)"><b>ريكوستات واجهات/مناور معرفتش أطابقها (${bad.length})</b><div style="font-size:13px;margin:4px 0">دي مش داخلة في حساب الناقص فوق. صلّح الوصف في اللوج أو الإعداد وهتتحسب.</div><ul style="margin:4px 0;padding:0;list-style:none">${bad.map(x=>`<li style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">${esc(x.r.nu)} · ${esc(String(x.r.raw).replace(/\s+/g,' ').trim())}<br><small>${esc(x.why)}</small></li>`).join('')}</ul></div>`}
  app.innerHTML=h;
  const re=()=>missingReport(p,{b:($('#fb')||{}).value||'',f:$('#ff').value,g:$('#fg').value,m:$('#fm').value});
