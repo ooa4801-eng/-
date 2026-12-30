@@ -483,7 +483,7 @@ body.nav #sov{opacity:1;pointer-events:auto}
     <button data-nav="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 8v4.6l3 1.8"/></svg>السجل</button>
     <button data-nav="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="1.6"/></svg>الأرقام والإعدادات</button>
   </nav>
-  <div class="sb-foot">الإصدار <span id="sbv">15.5.56</span></div>
+  <div class="sb-foot">الإصدار <span id="sbv">15.5.57</span></div>
 </aside>
 <div id="sov"></div>
 <main id="app"></main>
@@ -798,7 +798,7 @@ function home(){
   let h='<style>.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.hbtn{display:flex;flex-direction:column;gap:4px;text-align:right;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;border-inline-start:4px solid var(--pri)}.hbtn b{font-size:15px}.hbtn small{color:var(--mut);font-size:12px}</style>';
   h+='<div id="hsum"></div><div class="sect"><div class="secth"><h2>المشروعات</h2></div><div class="hgrid" id="pg"></div></div>';
   h+='<div class="sect"><div class="secth"><h2>أدوات</h2></div><div class="tgrid" id="tg"></div></div>';
-  h+='<p class="note" style="text-align:center;margin-top:4px">الإصدار 15.5.56</p>';
+  h+='<p class="note" style="text-align:center;margin-top:4px">الإصدار 15.5.57</p>';
   app.innerHTML=h;
   try{if(typeof MQ!=='undefined'&&MQ.homeCard)MQ.homeCard($('#hsum'))}catch(e){}
   for(const p of ps){const c=document.createElement('button');c.type='button';c.className='hbtn';c.dataset.p=p;
@@ -877,7 +877,7 @@ function dupParse(f,text,cur){
   if(!cur&&DKC.has(k))return DKC.get(k);
   const sv=RQ.man;if(!cur)RQ.man={};
   let R;try{R=RQ.read(f,{desc:key})}catch(e){R={}}finally{RQ.man=sv}
-  const o={item:cl(R.item||''),extra:cl(R.extra||''),bld:cl(R.bld||''),apt:cl(R.apt||'')};
+  const o={item:cl(R.item||''),extra:cl(R.extra||''),bld:cl(R.bld||''),apt:cl(R.apt||'').replace(/و/g,'-')};
   if(!cur){if(DKC.size>4000)DKC.clear();DKC.set(k,o)}
   return o;
 }
@@ -1415,7 +1415,7 @@ const fixPre=(f,t)=>{
   return(f.proj==='m37'?'استلام اعمال':'تسليم اعمال')+' '+t;
 };
 /* الأقواس: الرقم اللي بعد «رقم» + حرف/رقم العمارة */
-const rqNumFix=t=>String(t||'').replace(/(رقم)\s*\(?\s*([0-9٠-٩۰-۹]{1,6}(?:\s*[\/\-]\s*[0-9٠-٩۰-۹]{1,6})?)(\s*\))?/g,(m,w,n)=>w+' ('+n+')');
+const rqNumFix=t=>String(t||'').replace(/(رقم)\s*\(?\s*([0-9٠-٩۰-۹]{1,6}(?:\s*(?:[\/\-]|و)\s*[0-9٠-٩۰-۹]{1,6})*)(\s*\))?/g,(m,w,n)=>w+' ('+n+')');
 const rqBldFix=t=>String(t||'').replace(/((?:ل)?(?:عمار[هة]|مبنى|بلوك))\s*\(?\s*([A-Za-z]{1,2}[0-9]{0,2}|[0-9]{1,3})(\s*\))?(?![A-Za-z0-9])/g,(m,w,v)=>w+' ('+v.toUpperCase()+')');
 const rqBrk=t=>rqNumFix(rqBldFix(String(t||'')));
 /* ===== RQ: يقرا الريكوست من الكلام الحر ويكتبه بستايل اللوج ===== */
@@ -1452,7 +1452,7 @@ RQ.read=(f,v)=>{
   const R={pre:pm0?pm0[1]+' اعمال':'',raw:raw,item:'',floor:'',bld:'',apt:'',sak:'',extra:'',miss:[],pour:f.id.endsWith('pour')};
   let m;
   m=/شقه\s*(?:رقم)?\s*\(?\s*([0-9][0-9\s,\-و]*)\)?/.exec(s);
-  if(m){R.apt=cl(m[1]).replace(/[\s,]+/g,'-').replace(/-+$/,'');s=cl(s.replace(m[0],' '))}
+  if(m){R.apt=cl(m[1]).replace(/\s*-\s*/g,'-').replace(/[\s,و]+/g,'و').replace(/[و-]+$/,'');s=cl(s.replace(m[0],' '))}
   m=/[Bb]\s*-?\s*(17|18)(?![0-9])/.exec(s);
   if(m){R.bld='B'+m[1];s=cl(s.replace(m[0],' '))}
   if(!R.bld&&(m=/(?:ل)?(?:عمار[هة]|مبنى|بلوك)\s*\(?\s*([A-Za-z]{1,2}[0-9]*)\s*\)?(?![A-Za-z0-9])/.exec(s))){R.bld=m[1].toUpperCase();s=cl(s.replace(m[0],' '))}
@@ -1495,6 +1495,8 @@ RQ.read=(f,v)=>{
 };
 RQ.line=(f,R)=>{
   if(!R.item)return rqBrk(fixPre(f,cl(R.raw||'')));
+  /* v15.5.57: طلب الوجهة/المنور، أو طلب الشقق المكتوب كامل، ترتيبه ما يتغيرش */
+  if(!Object.keys(RQ.man||{}).length&&(/(وجه[ةه]|واجه[ةه]|منور)\s*رقم/.test(R.raw)||/^(تسليم|استلام)\s+[اأإ]?عمال\s.*شق[ةه]\s*رقم/.test(R.raw)))return rqBrk(fixPre(f,cl(R.raw)));
   const parts=[];
   const fl=R.floor?(/^(البدروم|الجراج|الميزانين|الروف|الخدمات)/.test(R.floor)?R.floor:'الدور '+R.floor):'';
   if(R.apt)parts.push('شقة رقم ('+R.apt+')');

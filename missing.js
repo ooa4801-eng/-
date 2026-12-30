@@ -282,14 +282,18 @@ MQ.formFor=(p,o)=>{
 MQ.draft=(o,cfg,logs,ctr)=>{
  const ff=MQ.formFor(o.p,o);if(!ff)return null;
  const f=FORMS.find(x=>x.id===ff.id);if(!f)return null;
- const fac=o.kind==='fac'||o.kind==='lw',fn=MQ.floorTxt(o.f),apt=!fac&&o.miss&&o.miss.length?(o.miss.length>1?' شقق رقم ('+o.miss.join('-')+')':' شقة رقم ('+o.miss[0]+')'):'';
+ const fac=o.kind==='fac'||o.kind==='lw',fn=MQ.floorTxt(o.f),apt=!fac&&o.miss&&o.miss.length?' شقة رقم ('+o.miss.join('و')+')':'';
  const word=(fac&&MQ.FWORD[o.lab])||MQ.WORD[o.lab]||('تسليم اعمال '+o.lab);
  let init={};const pour=/^إذن صب/.test(o.lab),elem=/السقف/.test(o.lab)?'سقف':'اعمدة';
  const bshort=o.p==='s22'?(o.b[2]?o.b.slice(0,2)+' عمارة '+o.b[2]:o.b):o.p==='jac'?o.b.replace('عمارة ','عمارة (')+(o.b.startsWith('عمارة')?')':''):'';
+ /* v15.5.57: صيغة وصف الوجهات والشقق */
+ const fwk=o.kind==='fac'?'وجهة':o.wk,floc=o.p==='s22'?'زون '+o.b[1]:o.p==='jac'?bshort:o.p==='s1718'?'عمارة ('+o.b+')':'';
+ const ftxt=fac?`${word} ${fwk} رقم (${o.miss[0]}) ${floc}`.replace(/\s+/g,' ').trim():'';
+ const dloc=apt&&o.p==='s22'?'زون '+o.b[1]+(o.b[2]?' عمارة ('+o.b[2]+')':''):bshort;
  if(o.p==='s22'){
-  if(fac)init={desc:`${word} ${MQ.zn(o.b)} ${o.wk} رقم ${o.miss[0]}`,loc:'ZONE ('+o.b[1]+')'};
+  if(fac)init={desc:ftxt,loc:'ZONE ('+o.b[1]+')'};
   else if(pour){init={loc:fn+' '+bshort,elem:elem}}
-  else init={desc:`${word}${apt} ${fn} ${bshort}`.replace(/\s+/g,' ').trim(),loc:'ZONE ('+o.b[1]+')'}}
+  else init={desc:`${word}${apt} ${fn} ${dloc}`.replace(/\s+/g,' ').trim(),loc:'ZONE ('+o.b[1]+')'}}
  else if(o.p==='jac'){
   if(pour){init={loc:`${fn} ${bshort}`.trim(),elem:elem}}
   else init={desc:`${word}${apt} ${fn} ${bshort}`.replace(/\s+/g,' ').trim()}}
@@ -299,6 +303,7 @@ MQ.draft=(o,cfg,logs,ctr)=>{
  else{ // s1718
   if(pour)init={loc:fn,elem:elem,desc:'عمارة '+o.b};
   else init={bld:o.b,fl:o.f,desc:`${word}${apt} ${fn}`.replace(/\s+/g,' ').trim()}}
+ if(fac&&o.p!=='s22'){init=o.p==='s1718'?{bld:o.b,desc:ftxt}:{desc:ftxt}}
  if(o.kind==='ind'){init={desc:`تسليم اعمال ${o.lab} ${o.ename}`.replace(/\s+/g,' ').trim(),raw:1}}
  if(ff.mark)init.mark=ff.mark;
  const ex=exTarget(f.id,ff.mark),sheet=ex&&ex.sheet,sl=(logs&&logs.sheets[sheet])||[];
