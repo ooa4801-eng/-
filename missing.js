@@ -691,7 +691,8 @@ MQ.unmAll=(p,rows,cfg)=>{const out=[],ex=(cfg.extra||[]).map(x=>x.name&&MQ.NORM(
     else if(p==='s22'&&MQ.s22b(r).unk&&r.T!=='CIVIL'&&r.sh!=='CPR'&&hit.length&&hit.every(x=>x[2]!=='إنشائي'&&!MQ.ZONEL.includes(x[0])))why.push('مش مكتوب اسم العمارة (اتحسب للعمارتين)')}}
   if(why.length)out.push({r,why:why[0]})}
  return out};
-MQ.unmPdf=(p,kind,rows,cfg)=>MQ.pdf(p,MQ.unmList(p,kind,rows,cfg),cfg,{title:'ريكوستات مش متطابقة: '+MQ.NAMES[p]});
+MQ.unmPdf=(p,kind,rows,cfg)=>{const g=String(kind).split(':')[1]||'';/* كل تخصص باسم ملف وعنوان مختلف */
+ return MQ.pdf(p,MQ.unmList(p,kind,rows,cfg),cfg,{title:'ريكوستات مش متطابقة: '+MQ.NAMES[p]+(g?' – '+g:''),file:'unmatched-'+p+'-'+({'إنشائي':'civil','معماري':'arch','كهرباء':'elec','ميكانيكا':'mech'}[g]||(kind==='all'?'all':kind))})};
 function doneScreen(){
  const opts=['الواجهات','المناور'].concat(MQ.ITEMS.map(x=>x[0]));
  app.innerHTML=`<div class="card"><b>تقرير اللي اتعمل</b><label>المشروع</label><select id="dp">${MQ.PROJ.map(p=>`<option value="${p}">${MQ.NAMES[p]}</option>`).join('')}</select><label>البند (اختار أو اكتب أي كلمة)</label><input id="dq" list="dl" placeholder="مثال: الواجهات، المناور، ملو المحارة، سيراميك"><datalist id="dl">${opts.map(o=>`<option value="${esc(o)}">`).join('')}</datalist><div class="actions"><button class="primary full" id="dgo">اعرض</button></div></div><div id="dres"></div>`;
@@ -764,7 +765,7 @@ MQ.pdf=async(p,items,cfg,flt)=>{
   const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));pages.push({jpg:new Uint8Array(await blob.arrayBuffer()),iw:cv.width,ih:cv.height})}
  const pdf=MQ.pdfMulti(pages,PW,PH);
  MQ.lastPdf=MQ.lastPdf||[];
- const nm=(flt&&flt.title?'done-':'missing-')+p+(flt&&flt.g?'-'+({'إنشائي':'civil','معماري':'arch','كهرباء':'elec','ميكانيكا':'mech'}[flt.g]||''):'')+(flt&&flt.m==='all'?'-all':'')+'-'+today()+'.pdf';
+ const nm=flt&&flt.file?flt.file+'-'+today()+'.pdf':(flt&&flt.title?'done-':'missing-')+p+(flt&&flt.g?'-'+({'إنشائي':'civil','معماري':'arch','كهرباء':'elec','ميكانيكا':'mech'}[flt.g]||''):'')+(flt&&flt.m==='all'?'-all':'')+'-'+today()+'.pdf';
  return new File([pdf],nm,{type:'application/pdf'});
 };
 MQ.dlFiles=async fs=>{
