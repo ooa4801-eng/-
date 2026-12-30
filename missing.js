@@ -28,7 +28,7 @@ MQ.cfg=()=>{let s={};try{s=JSON.parse(localStorage.getItem('rq_struct')||'{}')}c
  ['fac','lw'].forEach(k=>{const c=s.chain[k];
   if(!Array.isArray(c)||!c.length){s.chain[k]=MQ.chainDef(k);return}
   const seen=new Set;
-  s.chain[k]=c.filter(x=>x&&x.n).map((x,i)=>({id:String(x.id||k+'x'+(i+1)),n:String(x.n),k:String(x.k||''),a:String(x.a||'')})).filter(x=>{const n=x.n.trim();if(!n||seen.has(n))return false;seen.add(n);x.n=n;return true});
+  s.chain[k]=c.filter(x=>x&&x.n).map((x,i)=>({id:String(x.id||k+'x'+(i+1)),n:String(x.n),k:String(x.k||''),a:String(x.a||''),g:String(x.g||''),t:String(x.t||'')})).filter(x=>{const n=x.n.trim();if(!n||seen.has(n))return false;seen.add(n);x.n=n;return true});
   if(!s.chain[k].length)s.chain[k]=MQ.chainDef(k)});
  /* v15.5.33: شيل «بدون زون» من قطعة 22 (من الإعدادات المحفوظة كمان) – باقي المشاريع زي ما هي */
  if(s.s22){['بدون زون','NO ZONE','no zone'].forEach(k=>{if(s.s22.n)delete s.s22.n[k];if(s.s22.bn)delete s.s22.bn[k];if(s.s22.fac)delete s.s22.fac[k];if(s.s22.lw)delete s.s22.lw[k]});
@@ -195,7 +195,7 @@ MQ.chainOf=(cfg,kind)=>{if(cfg&&cfg._ch&&cfg._ch[kind])return cfg._ch[kind];
  const done=v=>{if(cfg){(cfg._ch=cfg._ch||{})[kind]=v}return v};
  const c=cfg&&cfg.chain&&cfg.chain[kind];
  if(Array.isArray(c)&&c.length){const seen=new Set,out=[];c.forEach((x,i)=>{if(!x||!x.n)return;const n=String(x.n).trim();if(!n||seen.has(n))return;seen.add(n);
-  out.push({id:String(x.id||kind[0]+'x'+(i+1)),n:n,k:String(x.k||''),a:String(x.a||'')})});
+  out.push({id:String(x.id||kind[0]+'x'+(i+1)),n:n,k:String(x.k||''),a:String(x.a||''),g:String(x.g||''),t:String(x.t||'')})});
   if(out.length)return done(out)}
  return done(MQ.chainDef(kind))};
 MQ.chainMatch=(kind,it,d)=>{
@@ -228,26 +228,27 @@ MQ.prepFac=(p,rows,cfg)=>{const u=[],bad=[];
   if(!kind)continue;
   const wk=MQ.FSET[kind].wk,b=unit(r),d=MQ.NORM(raw);
   const info={r,kind,b,k:0,d};
-  const cnt=b?((cfg[p][kind]||{})[b]||0):0;
-  if(p!=='s22'&&!cnt)continue;
-  if(!b){bad.push(Object.assign(info,{why:'مفيش مكان معروف في خانة المكان (زون/مبنى)'}));continue}
+  const cnt=(b||p==='m37')?((cfg[p][kind]||{})[b]||0):0,free=p==='m37'&&!cnt;
+  if(p!=='s22'&&!cnt&&!free)continue;
+  if(!b&&p!=='m37'){bad.push(Object.assign(info,{why:'مفيش مكان معروف في خانة المكان (زون/مبنى)'}));continue}
   /* الرقم من الوصف، ولو مش مكتوب فيه ناخده من خانة الدور (منور 2 / واجهة 3 / واجهات 1) */
   const mk=RX[kind].exec(raw),mf=/(\d+)/.exec(fl),k=mk?+mk[1]:(mf?+mf[1]:0);
   info.k=k;
   if(!k){bad.push(Object.assign(info,{why:'مش مكتوب رقم ال'+wk+' (لا في الوصف ولا في خانة الدور)'}));continue}
-  if(k>cnt){bad.push(Object.assign(info,{why:cnt?wk+' رقم '+k+' أكبر من العدد المسجل في الإعداد ('+cnt+')':'مفيش '+wk+'ات مسجلة للمكان ده في الإعداد'}));continue}
+  if(k>cnt&&!free){bad.push(Object.assign(info,{why:cnt?wk+' رقم '+k+' أكبر من العدد المسجل في الإعداد ('+cnt+')':'مفيش '+wk+'ات مسجلة للمكان ده في الإعداد'}));continue}
   const hit=MQ.chainHit(cfg,kind,d);
   if(!hit.some(Boolean)){bad.push(Object.assign(info,{why:'نوع الشغل مش واضح من الوصف'}));continue}
   u.push(Object.assign(info,{hit}))}
  const ok=new Set(u.map(x=>x.r._o||x.r)),seen=new Set;
   return{u,bad:bad.filter(x=>{const o=x.r._o||x.r;if(x.r._o&&(ok.has(o)||seen.has(o)))return false;seen.add(o);return true})}};
+MQ.chainGrp=it=>{if(it.g)return it.g;const n=String(it.n||'');return /صرف|تغذي|سباك|قوايم|تكييف|ميكانيك/.test(n)?'ميكانيكا':/كهرب|انار|إنار|اضاءة|إضاءة/.test(n)?'كهرباء':'معماري'};
 MQ.runFac=(p,rows,cfg)=>{const out=[],{u}=MQ.prepFac(p,rows,cfg),G={};
  for(const x of u){const key=x.kind+'|'+x.b+'|'+x.k;(G[key]=G[key]||{x,rs:[]}).rs.push(x)}
  for(const key in G){const {x,rs}=G[key],S=MQ.FSET[x.kind],L=MQ.chainOf(cfg,x.kind),D=MQ.chainDesc(cfg,x.kind);
   const have=L.map((it,i)=>rs.filter(q=>q.hit[i]));
-  L.forEach((it,i)=>{if(have[i].length)return;const later=D[i].filter(j=>have[j].length);if(!later.length&&!MQ.STRICT)return;
-   let d='';later.forEach(j=>have[j].forEach(q=>{const dt=q.r.date;if(dt&&(!d||dt<d))d=dt}));
-   out.push({p,b:x.b,f:S.f,kind:x.kind,wk:S.wk,lab:it.n,miss:[x.k],grp:'معماري',due:d})})}
+  L.forEach((it,i)=>{if(have[i].length)return;const later=D[i].filter(j=>have[j].length),tj=it.t?L.findIndex(y=>y.id===it.t):-1,trig=tj>=0&&tj!==i&&have[tj].length>0;if(!later.length&&!trig&&!MQ.STRICT)return;
+   let d='';later.concat(trig?[tj]:[]).forEach(j=>have[j].forEach(q=>{const dt=q.r.date;if(dt&&(!d||dt<d))d=dt}));
+   out.push({p,b:x.b,f:S.f,kind:x.kind,wk:S.wk,lab:it.n,miss:[x.k],grp:MQ.chainGrp(it),due:d})})}
  return out};
 MQ.facBad=(p,rows,cfg)=>MQ.prepFac(p,rows,cfg).bad;
 MQ.runInd=(p,rows,cfg)=>{const out=[];
@@ -335,8 +336,8 @@ function missingHome(){
 /* ===== سلسلة بنود المناور والوجهات (v15.5.35) ===== */
 MQ.chainCard=(cfg,kind)=>{
  const L=MQ.chainOf(cfg,kind),t=kind==='fac'?'الوجهات':'المناور',id=kind==='fac'?'chf':'chl';
- return `<div class="card" id="${id}"><b>سلسلة بنود ${t}</b><div class="hint-s">البند بيبقى «مطلوب» لما البند اللي قبله (أو أي بند بعده في السلسلة) يكون اتعمل. غيّر الاسم، اختار «بعد» مين، رتّب بالأسهم، أو زوّد بند جديد. «مستقل» = بيطلع في الناقص على طول. البند الجديد بيدوّر على كلماته في وصف الريكوست، فاكتب كلمة مميزة (مثال: سيلر).</div>
- <div class="chl" data-k="${kind}">${L.map((x,i)=>`<div class="chr" data-id="${esc(x.id)}"><span class="cn">${i+1}</span><input data-cn value="${esc(x.n)}" placeholder="اسم البند" aria-label="اسم البند"><span class="cw sel"><i>مطلوب بعد</i><select data-ca aria-label="مطلوب بعد"><option value="">مستقل</option>${L.filter(y=>y.id!==x.id).map(y=>`<option value="${esc(y.id)}" ${y.id===x.a?'selected':''}>${esc(y.n)}</option>`).join('')}</select></span><span class="cw kw"><i>كلمات المطابقة</i><input data-ck value="${esc(x.k)}" placeholder="اختياري" aria-label="كلمات المطابقة"></span><span class="cx"><button type="button" data-cu ${i===0?'disabled':''} aria-label="طلّع">▲</button><button type="button" data-cd ${i===L.length-1?'disabled':''} aria-label="نزّل">▼</button><button type="button" data-cx aria-label="امسح">✕</button></span></div>`).join('')}</div>
+ return `<div class="card" id="${id}"><b>سلسلة بنود ${t}</b><div class="hint-s">البند بيبقى «مطلوب» لما البند اللي قبله (أو أي بند بعده في السلسلة) يكون اتعمل. «يطلع لما يتعمل» = بيطلع في الناقص لما البند ده يتعمل في نفس الوحدة، من غير ما يبقى في تسلسل (مثال: قوايم صرف تطلع لما دهان مادة يتعمل). «التخصص» بيحدد التبويب ونموذج الريكوست، وبيتخمّن من الاسم لو سيبته تلقائي. غيّر الاسم، اختار «بعد» مين، رتّب بالأسهم، أو زوّد بند جديد. «مستقل» = بيطلع في الناقص على طول. البند الجديد بيدوّر على كلماته في وصف الريكوست، فاكتب كلمة مميزة (مثال: سيلر).</div>
+ <div class="chl" data-k="${kind}">${L.map((x,i)=>`<div class="chr" data-id="${esc(x.id)}"><span class="cn">${i+1}</span><input data-cn value="${esc(x.n)}" placeholder="اسم البند" aria-label="اسم البند"><span class="cw sel"><i>مطلوب بعد</i><select data-ca aria-label="مطلوب بعد"><option value="">مستقل</option>${L.filter(y=>y.id!==x.id).map(y=>`<option value="${esc(y.id)}" ${y.id===x.a?'selected':''}>${esc(y.n)}</option>`).join('')}</select></span><span class="cw sel"><i>يطلع لما يتعمل</i><select data-ct aria-label="يطلع لما يتعمل"><option value="">—</option>${L.filter(y=>y.id!==x.id).map(y=>`<option value="${esc(y.id)}" ${y.id===x.t?'selected':''}>${esc(y.n)}</option>`).join('')}</select></span><span class="cw sel"><i>التخصص</i><select data-cg aria-label="التخصص"><option value="">تلقائي (${esc(MQ.chainGrp(Object.assign({},x,{g:''})))})</option>${['معماري','ميكانيكا','كهرباء','إنشائي'].map(g=>`<option ${g===x.g?'selected':''}>${g}</option>`).join('')}</select></span><span class="cw kw"><i>كلمات المطابقة</i><input data-ck value="${esc(x.k)}" placeholder="اختياري" aria-label="كلمات المطابقة"></span><span class="cx"><button type="button" data-cu ${i===0?'disabled':''} aria-label="طلّع">▲</button><button type="button" data-cd ${i===L.length-1?'disabled':''} aria-label="نزّل">▼</button><button type="button" data-cx aria-label="امسح">✕</button></span></div>`).join('')}</div>
  <button type="button" class="secondary full" data-cadd style="margin-top:8px">+ أضف بند ${kind==='fac'?'للوجهات':'للمناور'}</button></div>`};
 MQ.chainSave=(kind,L)=>{const c=MQ.cfg();delete c._ch;c.chain=c.chain||{};c.chain[kind]=L;MQ.put(JSON.stringify(c));return c};
 /* ===== كروت المباني في إعداد الهيكل ===== */
@@ -437,22 +438,22 @@ function setupScreen(){
  const read=()=>{const c=MQ.cfg();document.querySelectorAll('[data-p]').forEach(d=>{const p=d.dataset.p;d.querySelectorAll('input[data-b]').forEach(i=>c[p].n[i.dataset.b]=Math.max(0,+i.value||0));c[p].an=c[p].an||{};d.querySelectorAll('input[data-an]').forEach(i=>{const l=MQ.aptList(i.value);c[p].an[i.dataset.an]=i.value.trim();if(l.length)c[p].n[i.dataset.an]=l.length});c[p].fac=c[p].fac||{};c[p].lw=c[p].lw||{};d.querySelectorAll('input[data-fc]').forEach(i=>c[p].fac[i.dataset.fc]=Math.max(0,+i.value||0));d.querySelectorAll('input[data-lc]').forEach(i=>c[p].lw[i.dataset.lc]=Math.max(0,+i.value||0))});document.querySelectorAll('[data-i]').forEach(d=>{const e=c.ind.find(z=>String(z.id)===d.dataset.i);if(!e)return;e.name=d.querySelector('[data-in]').value.trim();e.p=d.querySelector('[data-ip]').value;e.grp=d.querySelector('[data-ig]').value;e.items=d.querySelector('[data-ii]').value.split('\n').map(s=>s.trim()).filter(Boolean)});return c};
  const xitem=(el,c)=>{const d=el.closest('[data-x]');return d?c.extra.find(z=>String(z.id)===d.dataset.x):null};
  app.onchange=e=>{const t=e.target;if(!t.dataset)return;
-  {const cr=t.closest('.chr');if(cr){const box=cr.closest('.chl'),k=box.dataset.k,L=MQ.chainOf(MQ.cfg(),k).map(x=>({id:x.id,n:x.n,k:x.k,a:x.a})),i=L.findIndex(x=>x.id===cr.dataset.id);
+  {const cr=t.closest('.chr');if(cr){const box=cr.closest('.chl'),k=box.dataset.k,L=MQ.chainOf(MQ.cfg(),k).map(x=>({id:x.id,n:x.n,k:x.k,a:x.a,g:x.g||'',t:x.t||''})),i=L.findIndex(x=>x.id===cr.dataset.id);
     if(i<0)return;
-    if(t.dataset.cn!=null)L[i].n=(t.value||'').trim()||L[i].n;else if(t.dataset.ca!=null)L[i].a=t.value;else if(t.dataset.ck!=null)L[i].k=t.value;else return;
+    if(t.dataset.cn!=null)L[i].n=(t.value||'').trim()||L[i].n;else if(t.dataset.ca!=null)L[i].a=t.value;else if(t.dataset.ct!=null)L[i].t=t.value;else if(t.dataset.cg!=null)L[i].g=t.value;else if(t.dataset.ck!=null)L[i].k=t.value;else return;
     MQ.chainSave(k,L);
-    if(t.dataset.cn!=null)box.querySelectorAll('.chr').forEach(r=>r.querySelectorAll('select[data-ca] option').forEach(o=>{if(!o.value)return;const it=L.find(x=>x.id===o.value);if(it)o.textContent=it.n}));
+    if(t.dataset.cn!=null)box.querySelectorAll('.chr').forEach(r=>r.querySelectorAll('select[data-ca] option,select[data-ct] option').forEach(o=>{if(!o.value)return;const it=L.find(x=>x.id===o.value);if(it)o.textContent=it.n}));
     return}}
   const c=read();if(t.closest('[data-i]')){MQ.put(JSON.stringify(c));const bx=t.closest('[data-i]');const ce=c.ind.find(z=>String(z.id)===bx.dataset.i);if(ce){bx.querySelector('.ih span').textContent=ce.name||'عنصر جديد';bx.querySelector('.ic').textContent=ce.items.length+' بند'}return}const x=xitem(t,c);if(!x)return;
   if(t.dataset.xn!=null)x.name=t.value.trim();else if(t.dataset.xg!=null)x.grp=t.value;else if(t.dataset.xa!=null)x.after=t.value;else return;
   MQ.put(JSON.stringify(c))};
  app.onclick=e=>{
   {const add=e.target.closest('[data-cadd]');
-   if(add){const k=add.closest('.card').querySelector('.chl').dataset.k,L=MQ.chainOf(MQ.cfg(),k).map(x=>({id:x.id,n:x.n,k:x.k,a:x.a}));
+   if(add){const k=add.closest('.card').querySelector('.chl').dataset.k,L=MQ.chainOf(MQ.cfg(),k).map(x=>({id:x.id,n:x.n,k:x.k,a:x.a,g:x.g||'',t:x.t||''}));
     L.push({id:k[0]+'u'+Date.now().toString(36),n:'بند جديد',k:'',a:L.length?L[L.length-1].id:''});
     MQ.chainSave(k,L);setupScreen();return}
    const cr=e.target.closest('.chr');
-   if(cr){const box=cr.closest('.chl'),k=box.dataset.k,L=MQ.chainOf(MQ.cfg(),k).map(x=>({id:x.id,n:x.n,k:x.k,a:x.a})),id=cr.dataset.id,i=L.findIndex(x=>x.id===id);
+   if(cr){const box=cr.closest('.chl'),k=box.dataset.k,L=MQ.chainOf(MQ.cfg(),k).map(x=>({id:x.id,n:x.n,k:x.k,a:x.a,g:x.g||'',t:x.t||''})),id=cr.dataset.id,i=L.findIndex(x=>x.id===id);
     if(i<0)return;
     if(e.target.closest('[data-cx]')){const gone=L.splice(i,1)[0];L.forEach(x=>{if(x.a===id)x.a=gone.a||''})}
     else if(e.target.closest('[data-cu]')&&i>0){L.splice(i-1,0,L.splice(i,1)[0])}
