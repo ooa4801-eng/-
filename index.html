@@ -483,7 +483,7 @@ body.nav #sov{opacity:1;pointer-events:auto}
     <button data-nav="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 8v4.6l3 1.8"/></svg>السجل</button>
     <button data-nav="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="1.6"/></svg>الأرقام والإعدادات</button>
   </nav>
-  <div class="sb-foot">الإصدار <span id="sbv">15.5.45</span></div>
+  <div class="sb-foot">الإصدار <span id="sbv">15.5.51</span></div>
 </aside>
 <div id="sov"></div>
 <main id="app"></main>
@@ -794,52 +794,24 @@ const IC={
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.6"/><path d="M15.6 15.6 20 20"/></svg>'
 };
 function home(){
-  const ps=Object.keys(PROJ),all=st.hist||[];
-  const lastT=all.length?Math.max(...all.map(x=>x.ts||0)):0;
-  const stat=(l,v,u,c)=>`<div class="stat ${c||''}"><small>${l}</small><b>${v}${u?'<span class="u">'+u+'</span>':''}</b></div>`;
-  let h='<div class="dash">'+stat('المشروعات',ps.length,'مشروع','navy')+stat('النماذج',FORMS.length,'نموذج','blue')
-    +stat('الطلبات المستخرجة',all.length,'طلب')+stat('آخر طلب',lastT?fmtShort(lastT):'—','','sm')+'</div>';
-  h+='<div id="hsum"></div>';
-  h+='<div class="sect"><div class="secth"><h2>المشروعات</h2><span class="cnt" id="pcnt">'+ps.length+' مشروع</span>'
-    +'<label class="search">'+IC.search+'<input id="pq" type="search" placeholder="ابحث باسم المشروع أو رقم القطعة" aria-label="بحث في المشروعات"></label></div>'
-    +'<div class="pgrid" id="pg"></div></div>';
+  const ps=Object.keys(PROJ);
+  let h='<style>.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.hbtn{display:flex;flex-direction:column;gap:4px;text-align:right;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;border-inline-start:4px solid var(--pri)}.hbtn b{font-size:15px}.hbtn small{color:var(--mut);font-size:12px}</style>';
+  h+='<div id="hsum"></div><div class="sect"><div class="secth"><h2>المشروعات</h2></div><div class="hgrid" id="pg"></div></div>';
   h+='<div class="sect"><div class="secth"><h2>أدوات</h2></div><div class="tgrid" id="tg"></div></div>';
-  h+='<div class="sect" id="recsec" hidden><div class="secth"><h2>آخر المشروعات اللي فتحتها</h2></div><div class="rrow" id="rec"></div></div>';
-  h+='<p class="note" style="text-align:center;margin-top:4px">الإصدار 15.5.45 · السريال حسب تاب اللوج</p>';
+  h+='<p class="note" style="text-align:center;margin-top:4px">الإصدار 15.5.51</p>';
   app.innerHTML=h;
   try{if(typeof MQ!=='undefined'&&MQ.homeCard)MQ.homeCard($('#hsum'))}catch(e){}
-  const pg=$('#pg');
-  const draw=q=>{
-    q=(q||'').trim();pg.innerHTML='';let n=0;
-    for(const p of ps){
-      const co=PROJCO[p]||'',pl=projPlot(p),nf=FORMS.filter(f=>f.proj===p).length,L=projHist(p);
-      const stt=projState(p),lt=L.length?Math.max(...L.map(x=>x.ts||0)):0;
-      const hay=(PROJ[p]+' '+co+' '+pl+' '+p).toLowerCase();
-      if(q&&!hay.includes(q.toLowerCase()))continue;n++;
-      const c=document.createElement('article');c.className='pcard';c.dataset.p=p;
-      c.innerHTML=`<div class="pct">${lg(PL[p]||[])}<span class="stt ${stt[1]}">${stt[0]}</span></div>`
-        +`<h3>${esc(PROJ[p])}</h3>`
-        +`<div class="pmeta"><div><small>الشركة</small><b>${esc(co||'—')}</b></div><div><small>القطعة</small><b>${esc(pl||'—')}</b></div><div><small>النماذج</small><b>${nf}</b></div></div>`
-        +`<div class="pcf"><small>${lt?'آخر طلب: '+fmtShort(lt):'لسه مفيش طلبات'}</small><button type="button" class="enter">دخول ${IC.arrow}</button></div>`;
-      c.onclick=()=>projOpen(p);
-      pg.appendChild(c);
-    }
-    const cnt=$('#pcnt');if(cnt)cnt.textContent=n+' مشروع';
-    if(!n)pg.innerHTML='<div class="card"><small>مفيش مشروع بالاسم ده.</small></div>';
-  };
-  draw('');
-  const q=$('#pq');if(q)q.oninput=()=>draw(q.value);
+  for(const p of ps){const c=document.createElement('button');c.type='button';c.className='hbtn';c.dataset.p=p;
+    c.innerHTML=`<b>${esc(PROJ[p])}</b><small>${esc(PROJCO[p]||'')}</small>`;c.onclick=()=>projOpen(p);$('#pg').appendChild(c)}
   const tg=$('#tg');
   const tool=(icon,t,s,fn)=>{const b=document.createElement('button');b.type='button';b.className='tcard';
     b.innerHTML=`<span class="ti">${icon}</span><span class="tx"><b>${t}</b><small>${s}</small></span>`;b.onclick=fn;tg.appendChild(b)};
-  tool(IC.missing,'الناقص والبحث','تقرير الريكوستات الناقصة · بحث في كل المشاريع · الهيكل',()=>go(missingHome,'الناقص والبحث'));
+  tool(IC.missing,'الناقص والبحث','الناقص · البحث · الإعدادات',()=>go(missingHome,'الناقص والبحث'));
+  tool(IC.batch,'تقرير اللي اتعمل','أي بند في PDF',()=>go(doneScreen,'تقرير اللي اتعمل'));
   tool(IC.pm,'لوحة مدير المشروعات','متابعة اللوجات وتصدير اللوج',()=>go(pmHome,'لوحة المدير'));
   tool(IC.letters,'الخطابات','العربية · أبو زهرة · '+st.presets.length+' جهات',()=>go(lettersHome,'الخطابات'));
   tool(IC.batch,'قائمة طلبات (دفعة واحدة)','الصق القائمة وتطلع كل الورق',()=>go(batchScreen,'قائمة طلبات'));
   if(deferredInstall||(isIOS&&!standalone))tool(IC.install,'تثبيت التطبيق على الموبايل','يتفتح من أيقونة زي أي تطبيق',async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;show()}else toast('من زرار المشاركة اختار: إضافة إلى الشاشة الرئيسية')});
-  const rec=(st.recent||[]).filter(x=>PROJ[x.p]).slice(0,3);
-  if(rec.length){const rs=$('#recsec'),rr=$('#rec');rs.hidden=false;
-    rec.forEach(x=>{const b=document.createElement('button');b.type='button';b.className='rchip';b.textContent=PROJ[x.p];b.onclick=()=>projOpen(x.p);rr.appendChild(b)})}
   if(!MGR&&!MGRP){const hs=document.createElement('div');hs.style.textAlign='center';hs.innerHTML='<button class="chip" id="hs" style="background:var(--card)"></button>';app.appendChild(hs);syncChip();
     $('#hs').onclick=async()=>{if(!syncOn()){go(settings,'أرقام الطلبات');return}const ok=await syncNow(true);if(ok)toast('تمت المزامنة');syncChip()}}
 }
