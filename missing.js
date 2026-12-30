@@ -507,9 +507,9 @@ async function missingReport(p,flt){
    h+='</ul>'}
   h+='</div>'}
  if(!items.length)h+='<div class="card">مفيش ناقص بالفلتر ده.</div>';
- if(p==='s22'){const U=logs.rows.filter(r=>r.T!=='CIVIL'&&r.sh!=='CPR'&&!/منور|مناور|واجه|وجهات/.test(String(r.fl)+' '+String(r.raw))&&!MQ.ITEMS.some(x=>MQ.ZONEL.includes(x[0])&&x[3](r))&&MQ.s22b(r).unk);if(U.length)h+=`<details class="card" style="border-color:var(--warn)"><summary><b>${U.length} ريكوست في زون 1 و3 و5 مش مكتوب فيهم اسم العمارة</b></summary><button type="button" class="primary full" data-unm="bld">PDF بالريكوستات دي</button><div style="font-size:13px;margin:4px 0">اتحسبوا للعمارتين. اكتب اسم العمارة في الوصف في اللوج عشان كل عمارة تتحسب لوحدها.</div><ul style="margin:4px 0;font-size:13px">${U.map(r=>`<li>${esc(r.nu)} – ${esc(r.raw)} (${esc(r.loc)})</li>`).join('')}</ul></details>`}
- {const bad=MQ.facBad(p,logs.rows,cfg);if(bad.length)h+=`<div class="card" style="border-color:var(--warn)"><b>ريكوستات واجهات/مناور معرفتش أطابقها (${bad.length})</b><button type="button" class="primary full" data-unm="fac">PDF باللي مش متطابق</button><div style="font-size:13px;margin:4px 0">دي مش داخلة في حساب الناقص فوق. صلّح الوصف في اللوج أو الإعداد وهتتحسب.</div><ul style="margin:4px 0;padding:0;list-style:none">${bad.map(x=>`<li style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">${esc(x.r.nu)} · ${esc(String(x.r.raw).replace(/\s+/g,' ').trim())}<br><small>${esc(x.why)}</small></li>`).join('')}</ul></div>`}
- {const n=MQ.unmList(p,'all',logs.rows,cfg).length;if(n)h+=`<div class="card" style="border-color:var(--warn)"><b>كل الريكوستات اللي مش متطابقة (${n})</b><div style="font-size:13px;margin:4px 0">أي ريكوست البند أو المكان أو الدور أو رقم الشقة فيه مش واضح.</div><button type="button" class="primary full" data-unm="all">PDF بكل اللي مش متطابق</button></div>`}
+ /* v15.5.55: كارت اللي مش متطابق فوق الصفحة ومتقسم بالتخصص */
+ {const U=MQ.unmList(p,'all',logs.rows,cfg);if(U.length){const gs=['إنشائي','معماري','كهرباء','ميكانيكا'].map(g=>[g,U.filter(o=>o.grp===g).length]).filter(x=>x[1]);
+  h=`<div class="card" style="border:2px solid var(--warn)"><b>مش متطابق (${U.length})</b><div class="actions"><button type="button" class="primary full" data-unm="all">PDF بالكل</button>${gs.map(([g,n])=>`<button type="button" class="primary full" data-unm="all:${g}">${g} (${n})</button>`).join('')}</div><details><summary>اعرض القايمة</summary><ul style="font-size:13px;line-height:1.8">${U.map(o=>`<li>${esc(o.text)}</li>`).join('')}</ul></details></div>`+h}}
  app.innerHTML=h;
  document.querySelectorAll('[data-unm]').forEach(bt=>bt.onclick=async()=>{try{toast('بجهّز الـ PDF...');await MQ.deliverPdf([await MQ.unmPdf(p,bt.dataset.unm,logs.rows,cfg)])}catch(e){toast('مقدرتش أعمل PDF: '+(e.message||''))}});
  const re=()=>missingReport(p,{b:($('#fb')||{}).value||'',f:$('#ff').value,g:$('#fg').value,m:$('#fm').value});
@@ -673,9 +673,9 @@ MQ.doneRows=(rows,q)=>{q=String(q||'').trim();const it=MQ.ITEMS.find(x=>x[0]===q
   let k=MQ.NORM(x);k=k.length>3?k.replace(/^ال/,''):k;return r=>n(r).includes(k)});
  return tests.length?rows.filter(r=>tests.every(f=>f(r))):[]};
 /* v15.5.52: تقرير الريكوستات اللي مش متطابقة */
-MQ.unmList=(p,kind,rows,cfg)=>{const G={CIVIL:'إنشائي',ARCH:'معماري',ELEC:'كهرباء',MEC:'ميكانيكا'};
+MQ.unmList=(p,kind,rows,cfg)=>{const[k0,only]=String(kind).split(':');kind=k0;const G={CIVIL:'إنشائي',ARCH:'معماري',ELEC:'كهرباء',MEC:'ميكانيكا'};
  const L=kind==='all'?MQ.unmAll(p,rows,cfg):kind==='fac'?MQ.facBad(p,rows,cfg).map(x=>({r:x.r._o||x.r,why:x.why})):rows.filter(r=>r.T!=='CIVIL'&&r.sh!=='CPR'&&!/منور|مناور|واجه|وجهات/.test(String(r.fl)+' '+String(r.raw))&&!MQ.ITEMS.some(x=>MQ.ZONEL.includes(x[0])&&x[3](r))&&MQ.s22b(r).unk).map(r=>({r,why:'مش مكتوب اسم العمارة'}));
- return L.map(({r,why})=>({b:why,f:MQ.normfl(r.fl),lab:'',grp:G[r.T]||'معماري',text:['ريكوست '+(r.nu||'—'),String(r.raw||'').replace(/\s+/g,' ').trim(),r.loc,r.fl,r.date].filter(Boolean).join(' · ')}))};
+ return L.map(({r,why})=>({b:why,f:MQ.normfl(r.fl),lab:'',grp:G[r.T]||'معماري',text:['ريكوست '+(r.nu||'—'),String(r.raw||'').replace(/\s+/g,' ').trim(),r.loc,r.fl,r.date].filter(Boolean).join(' · ')+' ⟵ السبب: '+(why==='مش متطابق مع أي بند'?'مفيش في الوصف اسم بند من بنود المتابعة'+(r.T?'':' ومفيش تخصص للريكوست'):why)})).filter(o=>!only||o.grp===only)};
 /* v15.5.53: أي ريكوست مش متطابق، مع كل الأسباب */
 MQ.unmAll=(p,rows,cfg)=>{const out=[],ex=(cfg.extra||[]).map(x=>x.name&&MQ.NORM(x.name)).filter(Boolean),club=!!MQ.CLUBS[p];
  for(const r of rows){const why=[];
