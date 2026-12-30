@@ -507,9 +507,11 @@ async function missingReport(p,flt){
    h+='</ul>'}
   h+='</div>'}
  if(!items.length)h+='<div class="card">مفيش ناقص بالفلتر ده.</div>';
- if(p==='s22'){const U=logs.rows.filter(r=>r.T!=='CIVIL'&&r.sh!=='CPR'&&!/منور|مناور|واجه|وجهات/.test(String(r.fl)+' '+String(r.raw))&&!MQ.ITEMS.some(x=>MQ.ZONEL.includes(x[0])&&x[3](r))&&MQ.s22b(r).unk);if(U.length)h+=`<details class="card" style="border-color:var(--warn)"><summary><b>${U.length} ريكوست في زون 1 و3 و5 مش مكتوب فيهم اسم العمارة</b></summary><div style="font-size:13px;margin:4px 0">اتحسبوا للعمارتين. اكتب اسم العمارة في الوصف في اللوج عشان كل عمارة تتحسب لوحدها.</div><ul style="margin:4px 0;font-size:13px">${U.map(r=>`<li>${esc(r.nu)} – ${esc(r.raw)} (${esc(r.loc)})</li>`).join('')}</ul></details>`}
- {const bad=MQ.facBad(p,logs.rows,cfg);if(bad.length)h+=`<div class="card" style="border-color:var(--warn)"><b>ريكوستات واجهات/مناور معرفتش أطابقها (${bad.length})</b><div style="font-size:13px;margin:4px 0">دي مش داخلة في حساب الناقص فوق. صلّح الوصف في اللوج أو الإعداد وهتتحسب.</div><ul style="margin:4px 0;padding:0;list-style:none">${bad.map(x=>`<li style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">${esc(x.r.nu)} · ${esc(String(x.r.raw).replace(/\s+/g,' ').trim())}<br><small>${esc(x.why)}</small></li>`).join('')}</ul></div>`}
+ if(p==='s22'){const U=logs.rows.filter(r=>r.T!=='CIVIL'&&r.sh!=='CPR'&&!/منور|مناور|واجه|وجهات/.test(String(r.fl)+' '+String(r.raw))&&!MQ.ITEMS.some(x=>MQ.ZONEL.includes(x[0])&&x[3](r))&&MQ.s22b(r).unk);if(U.length)h+=`<details class="card" style="border-color:var(--warn)"><summary><b>${U.length} ريكوست في زون 1 و3 و5 مش مكتوب فيهم اسم العمارة</b></summary><button type="button" class="primary full" data-unm="bld">PDF بالريكوستات دي</button><div style="font-size:13px;margin:4px 0">اتحسبوا للعمارتين. اكتب اسم العمارة في الوصف في اللوج عشان كل عمارة تتحسب لوحدها.</div><ul style="margin:4px 0;font-size:13px">${U.map(r=>`<li>${esc(r.nu)} – ${esc(r.raw)} (${esc(r.loc)})</li>`).join('')}</ul></details>`}
+ {const bad=MQ.facBad(p,logs.rows,cfg);if(bad.length)h+=`<div class="card" style="border-color:var(--warn)"><b>ريكوستات واجهات/مناور معرفتش أطابقها (${bad.length})</b><button type="button" class="primary full" data-unm="fac">PDF باللي مش متطابق</button><div style="font-size:13px;margin:4px 0">دي مش داخلة في حساب الناقص فوق. صلّح الوصف في اللوج أو الإعداد وهتتحسب.</div><ul style="margin:4px 0;padding:0;list-style:none">${bad.map(x=>`<li style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">${esc(x.r.nu)} · ${esc(String(x.r.raw).replace(/\s+/g,' ').trim())}<br><small>${esc(x.why)}</small></li>`).join('')}</ul></div>`}
+ {const n=MQ.unmList(p,'all',logs.rows,cfg).length;if(n)h+=`<div class="card" style="border-color:var(--warn)"><b>كل الريكوستات اللي مش متطابقة (${n})</b><div style="font-size:13px;margin:4px 0">أي ريكوست البند أو المكان أو الدور أو رقم الشقة فيه مش واضح.</div><button type="button" class="primary full" data-unm="all">PDF بكل اللي مش متطابق</button></div>`}
  app.innerHTML=h;
+ document.querySelectorAll('[data-unm]').forEach(bt=>bt.onclick=async()=>{try{toast('بجهّز الـ PDF...');await MQ.deliverPdf([await MQ.unmPdf(p,bt.dataset.unm,logs.rows,cfg)])}catch(e){toast('مقدرتش أعمل PDF: '+(e.message||''))}});
  const re=()=>missingReport(p,{b:($('#fb')||{}).value||'',f:$('#ff').value,g:$('#fg').value,m:$('#fm').value});
  ['#fb','#ff','#fg','#fm'].forEach(s=>{const e=$(s);if(e)e.onchange=re});
  app.onclick=e=>{const t=e.target.closest('[data-d]');if(!t)return;const o=items[+t.dataset.d],d=MQ.draft(o,cfg,logs,{});if(!d){toast('مفيش نموذج للبند ده');return}go(()=>MQ.openDraft(d),'مراجعة: '+d.o.lab)};
@@ -670,6 +672,26 @@ MQ.doneRows=(rows,q)=>{q=String(q||'').trim();const it=MQ.ITEMS.find(x=>x[0]===q
   if(/^(ال)?(مناور|منور)$/.test(x))return isLw;
   let k=MQ.NORM(x);k=k.length>3?k.replace(/^ال/,''):k;return r=>n(r).includes(k)});
  return tests.length?rows.filter(r=>tests.every(f=>f(r))):[]};
+/* v15.5.52: تقرير الريكوستات اللي مش متطابقة */
+MQ.unmList=(p,kind,rows,cfg)=>{const G={CIVIL:'إنشائي',ARCH:'معماري',ELEC:'كهرباء',MEC:'ميكانيكا'};
+ const L=kind==='all'?MQ.unmAll(p,rows,cfg):kind==='fac'?MQ.facBad(p,rows,cfg).map(x=>({r:x.r._o||x.r,why:x.why})):rows.filter(r=>r.T!=='CIVIL'&&r.sh!=='CPR'&&!/منور|مناور|واجه|وجهات/.test(String(r.fl)+' '+String(r.raw))&&!MQ.ITEMS.some(x=>MQ.ZONEL.includes(x[0])&&x[3](r))&&MQ.s22b(r).unk).map(r=>({r,why:'مش مكتوب اسم العمارة'}));
+ return L.map(({r,why})=>({b:why,f:MQ.normfl(r.fl),lab:'',grp:G[r.T]||'معماري',text:['ريكوست '+(r.nu||'—'),String(r.raw||'').replace(/\s+/g,' ').trim(),r.loc,r.fl,r.date].filter(Boolean).join(' · ')}))};
+/* v15.5.53: أي ريكوست مش متطابق، مع كل الأسباب */
+MQ.unmAll=(p,rows,cfg)=>{const out=[],ex=(cfg.extra||[]).map(x=>x.name&&MQ.NORM(x.name)).filter(Boolean),club=!!MQ.CLUBS[p];
+ for(const r of rows){const why=[];
+  const fc=club?{u:[],bad:[]}:MQ.prepFac(p,[r],cfg);
+  if(fc.u.length)continue;
+  if(fc.bad.length)why.push(fc.bad[0].why);
+  else{const hit=MQ.ITEMS.filter(x=>x[3](r)),extra=ex.some(n=>String(r.s).includes(n));
+   if(!hit.length&&!extra)why.push('مش متطابق مع أي بند');
+   else if(!club){const pr=MQ.prep(p,[r]);
+    if(!pr.length)why.push('المكان أو الدور مش واضح');
+    else if(!pr.some(x=>cfg[p].floors.includes(x.f)))why.push('الدور مش متفعّل في الإعدادات');
+    else if(hit.length&&hit.every(x=>x[1]==='apt')&&!MQ.apts(r.s).size)why.push('مش مكتوب رقم الشقة (اتحسب لكل الشقق)');
+    else if(p==='s22'&&MQ.s22b(r).unk&&r.T!=='CIVIL'&&r.sh!=='CPR'&&hit.length&&hit.every(x=>x[2]!=='إنشائي'&&!MQ.ZONEL.includes(x[0])))why.push('مش مكتوب اسم العمارة (اتحسب للعمارتين)')}}
+  if(why.length)out.push({r,why:why[0]})}
+ return out};
+MQ.unmPdf=(p,kind,rows,cfg)=>MQ.pdf(p,MQ.unmList(p,kind,rows,cfg),cfg,{title:'ريكوستات مش متطابقة: '+MQ.NAMES[p]});
 function doneScreen(){
  const opts=['الواجهات','المناور'].concat(MQ.ITEMS.map(x=>x[0]));
  app.innerHTML=`<div class="card"><b>تقرير اللي اتعمل</b><label>المشروع</label><select id="dp">${MQ.PROJ.map(p=>`<option value="${p}">${MQ.NAMES[p]}</option>`).join('')}</select><label>البند (اختار أو اكتب أي كلمة)</label><input id="dq" list="dl" placeholder="مثال: الواجهات، المناور، ملو المحارة، سيراميك"><datalist id="dl">${opts.map(o=>`<option value="${esc(o)}">`).join('')}</datalist><div class="actions"><button class="primary full" id="dgo">اعرض</button></div></div><div id="dres"></div>`;
