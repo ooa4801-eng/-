@@ -483,7 +483,7 @@ body.nav #sov{opacity:1;pointer-events:auto}
     <button data-nav="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V9h4.5"/><path d="M12 8v4.6l3 1.8"/></svg>السجل</button>
     <button data-nav="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="1.6"/></svg>الأرقام والإعدادات</button>
   </nav>
-  <div class="sb-foot">الإصدار <span id="sbv">15.5.61</span></div>
+  <div class="sb-foot">الإصدار <span id="sbv">15.4.0</span></div>
 </aside>
 <div id="sov"></div>
 <main id="app"></main>
@@ -798,7 +798,7 @@ function home(){
   let h='<style>.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.hbtn{display:flex;flex-direction:column;gap:4px;text-align:right;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;border-inline-start:4px solid var(--pri)}.hbtn b{font-size:15px}.hbtn small{color:var(--mut);font-size:12px}</style>';
   h+='<div id="hsum"></div><div class="sect"><div class="secth"><h2>المشروعات</h2></div><div class="hgrid" id="pg"></div></div>';
   h+='<div class="sect"><div class="secth"><h2>أدوات</h2></div><div class="tgrid" id="tg"></div></div>';
-  h+='<p class="note" style="text-align:center;margin-top:4px">الإصدار 15.5.61</p>';
+  h+='<p class="note" style="text-align:center;margin-top:4px">الإصدار 15.4.0</p>';
   app.innerHTML=h;
   try{if(typeof MQ!=='undefined'&&MQ.homeCard)MQ.homeCard($('#hsum'))}catch(e){}
   for(const p of ps){const c=document.createElement('button');c.type='button';c.className='hbtn';c.dataset.p=p;
@@ -989,7 +989,7 @@ function formScreen(f,init,edit){
     if(prev.length&&!fl.opts)h+=`<div class="chips" data-k="${fl.k}">`+prev.map(t=>`<button class="chip" type="button">${esc(t.replace(/\n/g,' '))}</button>`).join('')+'</div>';
     h+='</div>';
   }
-  h+=`</div><div id="rqpv"></div><div id="dupbox"></div><div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="prt">طباعة</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div><p class="note">رقم الطلب بيتحفظ تلقائياً بعد الإنشاء، والطلب الجاي هيكمل منه.</p>`;
+  h+=`</div><div id="rqpv"></div><div id="dupbox"></div><div class="actions"><button class="primary full" id="share">إنشاء PDF ومشاركته (واتساب)</button><button class="secondary" id="dl">تحميل PDF</button><button class="secondary" id="prt">طباعة</button><button class="secondary" id="svh">حفظ في السجل بس</button><button class="secondary" id="pvb">تحديث المعاينة</button></div><div class="pv"><canvas id="cv"></canvas></div><p class="note">رقم الطلب بيتحفظ تلقائياً بعد الإنشاء، والطلب الجاي هيكمل منه.</p>`;
   app.innerHTML=h;app.className='fm';
   if(f.marks)$('#f_mark').value=v.mark||f.mark0;
   const flSel=$('#f_fl')?'#f_fl':(f.id==='s1718-pour'?'#f_loc':null);let flMan=!!(init&&(init.fl||init.loc));const get=()=>{const o={serial:$('#f_serial').value.trim(),date:$('#f_date').value};if(f.marks)o.mark=$('#f_mark').value;f.fields.filter(x=>x.kind==='text').forEach(x=>o[x.k]=$('#f_'+x.k).value);if(o.desc!=null&&!f.id.endsWith('pour')&&!v.raw){try{o.desc=RQ.read(f,o).line}catch(e){}}return o};
@@ -1001,7 +1001,7 @@ function formScreen(f,init,edit){
   const finish=async mode=>{
     const v=get();if(!v.serial||!v.date){toast('اكتب رقم الطلب والتاريخ');return}
     {const need=f.fields.filter(x=>x.kind==='text'&&!x.def_);if(need.length&&!need.some(x=>v[x.k]&&v[x.k].trim())){toast('اكتب الوصف الأول');return}}
-    const ok=await deliver(f,v,mode);if(!ok)return;
+    const ok=mode==='save'?true:await deliver(f,v,mode);if(!ok){if(mode!=='print')toast('اتلغى – الطلب ما اتسجلش. دوس «حفظ في السجل بس» لو عايز تسجله من غير ملف');return}
     if(edit){
       const oldK=edit.id+'|'+edit.v.serial,newK=f.id+'|'+v.serial,ent={id:f.id,v,ts:Date.now()};
       let warn='';
@@ -1014,7 +1014,7 @@ function formScreen(f,init,edit){
     st.hist.unshift({id:f.id,v,ts:Date.now()});st.hist=st.hist.slice(0,300);save();
     {const nx=nextSerial(f);toast('تم – الطلب الجاي رقم '+nx);$('#f_serial').value=nx}
   };
-  $('#share').onclick=()=>finish('share');$('#dl').onclick=()=>finish('dl');$('#prt').onclick=()=>finish('print');
+  $('#share').onclick=()=>finish('share');$('#dl').onclick=()=>finish('dl');$('#prt').onclick=()=>finish('print');{const sv=$('#svh');if(sv)sv.onclick=()=>finish('save')}
   draw();
 }
 function history(){
@@ -1495,7 +1495,7 @@ RQ.read=(f,v)=>{
 };
 RQ.line=(f,R)=>{
   if(!R.item)return rqBrk(fixPre(f,cl(R.raw||'')));
-  /* v15.5.61: طلب الوجهة/المنور، أو طلب الشقق المكتوب كامل، ترتيبه ما يتغيرش */
+  /* v15.4.0: طلب الوجهة/المنور، أو طلب الشقق المكتوب كامل، ترتيبه ما يتغيرش */
   if(!Object.keys(RQ.man||{}).length&&(/(وجه[ةه]|واجه[ةه]|منور)\s*رقم/.test(R.raw)||/^(تسليم|استلام)\s+[اأإ]?عمال\s.*شق[ةه]\s*رقم/.test(R.raw)))return rqBrk(fixPre(f,cl(R.raw)));
   const parts=[];
   const fl=R.floor?(/^(البدروم|الجراج|الميزانين|الروف|الخدمات)/.test(R.floor)?R.floor:'الدور '+R.floor):'';
@@ -1540,15 +1540,15 @@ async function xlsxRead(buf){
   return out;
 }
 function pmSheet(name,rows){
-  let H=null;
-  for(let r=1;r<=6&&!H;r++){const row=rows[r];if(!row)continue;const m={};for(const c in row){const t=String(row[c]).trim().toUpperCase();if(t&&m[t]==null)m[t]=+c}if(m['NU']!=null&&m['DESCRIPTION']!=null)H=m}
+  let H=null,hr0=2;
+  for(let r=1;r<=6&&!H;r++){const row=rows[r];if(!row)continue;const m={};for(const c in row){const t=String(row[c]).trim().toUpperCase();if(t&&m[t]==null)m[t]=+c}if(m['NU']!=null&&m['DESCRIPTION']!=null){H=m;hr0=r}}
   if(!H)return null;
   const hasSt=H['STATUS']!=null,sdK=H['SENDING DATE']!=null?'SENDING DATE':'DATE OF CASTING',rdK=H['RECEIVED DATE']!=null?'RECEIVED DATE':'DATE OF TESTING';
   if(!hasSt&&H[rdK]==null)return null;
   const g=(row,...ks)=>{for(const k of ks)if(H[k]!=null&&row[H[k]]!=null&&row[H[k]]!=='')return row[H[k]];return''};
   const o={n:name,d:{},x:0,p:[]};let any=false;
   for(const r of Object.keys(rows).map(Number).sort((a,b)=>a-b)){
-    const row=rows[r];if(r<=2||H['NU']==null||row[H['DESCRIPTION']]==null)continue;
+    const row=rows[r];if(r<=hr0||H['NU']==null||row[H['DESCRIPTION']]==null)continue;
     const desc=cl(g(row,'DESCRIPTION'));if(!desc||desc.toUpperCase()==='DESCRIPTION')continue;
     const sd=iso(g(row,sdK)),rd=iso(g(row,rdK)),sv=cl(g(row,'STATUS')).toLowerCase();let k;
     if(/^clos|^c$/.test(sv))k='d';else if(/cancel/.test(sv))k='x';else if(sv)k='p';else if(rd)k='d';else if(sd)k='p';else continue;
@@ -2268,7 +2268,7 @@ function bellCount(){
   const _go=window.go;
   window.go=function(fn,title,push){_go(fn,title,push);try{navMark(fn&&fn.name||'');}catch(e){}document.body.classList.remove('nav')};
   const NAV={
-    home:()=>go(home,'إدارة مواقع المشروعات'),
+    home:()=>go(home,'ProDoc'),
     projects:()=>go(home,'المشروعات'),
     missing:()=>go(missingHome,'الناقص والبحث'),
     pm:()=>go(pmHome,'لوحة المدير'),
