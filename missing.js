@@ -246,6 +246,8 @@ MQ.prepFac=(p,rows,cfg)=>{const u=[],bad=[];
 MQ.chainGrp=it=>{if(it.g)return it.g;const n=String(it.n||'');return /صرف|تغذي|سباك|قوايم|تكييف|ميكانيك/.test(n)?'ميكانيكا':/كهرب|انار|إنار|اضاءة|إضاءة/.test(n)?'كهرباء':'معماري'};
 MQ.runFac=(p,rows,cfg)=>{const out=[],{u}=MQ.prepFac(p,rows,cfg),G={};
  for(const x of u){const key=x.kind+'|'+x.b+'|'+x.k;(G[key]=G[key]||{x,rs:[]}).rs.push(x)}
+ /* v15.5.61: في «كل اللي متعملش خالص» الوجهات/المناور اللي ملهاش أي صف في اللوج (من 1 لحد العدد المسجل) بتطلع كمان */
+ if(MQ.STRICT)for(const kind of['fac','lw']){const cn=(cfg[p]&&cfg[p][kind])||{};for(const b in cn){for(let k=1;k<=(+cn[b]||0);k++){const key=kind+'|'+b+'|'+k;if(!G[key])G[key]={x:{kind,b,k},rs:[]}}}}
  for(const key in G){const {x,rs}=G[key],S=MQ.FSET[x.kind],L=MQ.chainOf(cfg,x.kind),D=MQ.chainDesc(cfg,x.kind);
   const have=L.map((it,i)=>rs.filter(q=>q.hit[i]));
   L.forEach((it,i)=>{if(have[i].length)return;const later=D[i].filter(j=>have[j].length),tj=it.t?L.findIndex(y=>y.id===it.t):-1,trig=tj>=0&&tj!==i&&have[tj].length>0;if(!later.length&&!trig&&!MQ.STRICT)return;
