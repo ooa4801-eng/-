@@ -153,6 +153,11 @@ MQ.run0=(p,rows,cfg)=>{const DS=MQ.descFor(p,cfg);
   return out}
  const ST=cfg[p],fl=new Set(ST.floors),rs=new Set(ST.res),units={};
  for(const r of MQ.prep(p,rows)){if(!fl.has(r.f))continue;const k=r.b+'|'+r.f;(units[k]=units[k]||{b:r.b,f:r.f,rows:[]}).rows.push(r)}
+ /* v15.6: في «كل اللي متعملش خالص» الأدوار اللي في النص ومفيهاش ولا صف في اللوج (بين أقل وأعلى دور اتعمل في العمارة) تطلع كمان */
+ if(MQ.STRICT){const reg=x=>{const i=MQ.ALLF.indexOf(x);return i>=4&&i<=17},byB={};
+  for(const k in units){const u=units[k];if(reg(u.f))(byB[u.b]=byB[u.b]||[]).push(MQ.ALLF.indexOf(u.f))}
+  for(const b in byB){const lo=Math.min(...byB[b]),hi=Math.max(...byB[b]),mall=b.startsWith('المول');
+   for(let i=lo+1;i<hi;i++){const f=MQ.ALLF[i],k=b+'|'+f;if(!fl.has(f)||units[k])continue;if(mall&&!['الجراج','GR','1ST'].includes(f))continue;units[k]={b,f,rows:[]}}}}
  const out=[];
  for(const k in units){const u=units[k],sp=p==='s22'&&MQ.SPLIT[u.b],bld=p==='s22'&&/^Z\d[A-I]$/.test(u.b),n=sp?ST.n[u.b+sp[0]]:ST.n[u.b];
    const skip=(g,l)=>{const z=g==='إنشائي'||MQ.ZONEL.includes(l);return sp?!z:bld&&z};
@@ -537,17 +542,18 @@ function draftList(L,p){
  L.forEach((d,i)=>{h+=`<button class="card btn-card" data-i="${i}" style="${done[d.key]?'opacity:.45':''}"><span><b>${esc(d.f.type)}${d.init.serial?' · '+esc(d.init.serial):''}</b><br><small>${esc(d.init.desc||(d.init.loc||'')+' '+(d.init.elem||''))}</small></span><span class="n">${esc(d.init.date)}</span></button>`});
  app.innerHTML=h;app.onclick=e=>{const t=e.target.closest('[data-i]');if(t){const d=L[+t.dataset.i];go(()=>MQ.openDraft(d),'مراجعة: '+d.o.lab)}};
 }
+const snorm=t=>dnorm(t).replace(/ئ/g,'ي').replace(/ؤ/g,'و').replace(/ثالث/g,'تالت').replace(/ثاني/g,'تاني').replace(/ثامن/g,'تامن').replace(/واجه/g,'وجه');
 async function globalSearch(){
  app.innerHTML='<div class="card"><input id="gq" placeholder="اكتب جزء من الوصف أو رقم الشقة أو الدور..." style="width:100%"></div><div id="gr"></div>';
  let syncE='';try{const r=await logSyncPull();if(r.pulled.length)toast('اتحدّث لوج: '+r.pulled.join('، '));syncE=r.err||''}catch(e){}
- const data={};for(const p of MQ.PROJ){const l=await MQ.load(p);if(l)data[p]=l.rows.map(r=>({p,r,t:dnorm([r.raw,r.loc,r.fl,r.act].join(' '))}))}
+ const data={};for(const p of MQ.PROJ){const l=await MQ.load(p);if(l)data[p]=l.rows.map(r=>({p,r,t:snorm([r.raw,r.loc,r.fl,r.act].join(' '))}))}
  if(!Object.keys(data).length)$('#gr').innerHTML='<div class="card wa">مفيش لوجات على الجهاز ده. '+(syncE?esc(syncE):'اعمل «نشر» من الكمبيوتر بالنسخة الجديدة واللوجات هتنزل هنا لوحدها.')+'</div>';
- const run=()=>{const q=dtoks($('#gq').value).concat(dnorm($('#gq').value).split(' ').filter(x=>/^\d+$/.test(x)));const qs=[...new Set(dnorm($('#gq').value).split(' ').filter(Boolean))];
+ let lim=80;const run=()=>{const q=dtoks($('#gq').value).concat(dnorm($('#gq').value).split(' ').filter(x=>/^\d+$/.test(x)));const qs=[...new Set(snorm($('#gq').value).split(' ').filter(Boolean))];
   if(!qs.length){$('#gr').innerHTML='';return}
   const res=[];for(const p in data)for(const x of data[p])if(qs.every(w=>x.t.includes(w)))res.push(x);
   res.sort((a,b)=>String(b.r.date).localeCompare(String(a.r.date)));
-  $('#gr').innerHTML=`<div class="card"><b>${res.length}</b> نتيجة${res.length>80?' (أول 80)':''}</div>`+res.slice(0,80).map(x=>`<div class="card" style="font-size:14px"><b>${esc(MQ.NAMES[x.p])}</b> · ${esc(x.r.sheet)} · رقم ${esc(x.r.nu)} · ${esc(x.r.date)}${x.r.k==='x'?' · ملغي':x.r.k==='d'?' · مغلق':' · معلّق'}<br>${esc(x.r.raw)}<br><small>${esc([x.r.loc,x.r.fl].filter(Boolean).join(' · '))}</small></div>`).join('')};
- let tm;$('#gq').oninput=()=>{clearTimeout(tm);tm=setTimeout(run,250)};
+  $('#gr').innerHTML=`<div class="card"><b>${res.length}</b> نتيجة${res.length>lim?' (أول '+lim+')':''}</div>`+res.slice(0,lim).map(x=>`<div class="card" style="font-size:14px"><b>${esc(MQ.NAMES[x.p])}</b> · ${esc(x.r.sheet)} · رقم ${esc(x.r.nu)} · ${esc(x.r.date)}${x.r.k==='x'?' · ملغي':x.r.k==='d'?' · مغلق':' · معلّق'}<br>${esc(x.r.raw)}<br><small>${esc([x.r.loc,x.r.fl].filter(Boolean).join(' · '))}</small></div>`).join('')+(res.length>lim?'<button class="secondary full" id="gmore">عرض الباقي ('+(res.length-lim)+')</button>':'');const mb=$('#gmore');if(mb)mb.onclick=()=>{lim=res.length;run()}};
+ let tm;$('#gq').oninput=()=>{lim=80;clearTimeout(tm);tm=setTimeout(run,250)};
 }
 
 /* ===== الطلبات المعلقة: شاشة اختيار وطباعة PDF واحد ===== */
